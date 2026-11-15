@@ -85,6 +85,17 @@ export async function getProducts() {
 
       return produto;
     });
+    // ⬇️ COLE ESTAS LINHAS AQUI, LOGO ANTES DO RETURN PRODUTOS:
+    produtos.sort((a, b) => {
+      const estoqueA = Number(a.estoque ?? a.quantidade ?? a.disponibilidade ?? 0);
+      const estoqueB = Number(b.estoque ?? b.quantidade ?? b.disponibilidade ?? 0);
+
+      const dispA = estoqueA > 0 ? 1 : 0;
+      const dispB = estoqueB > 0 ? 1 : 0;
+
+      // Joga os produtos esgotados (estoque <= 0) para o final da lista
+      return dispB - dispA;
+    });
 
     return produtos;
 
