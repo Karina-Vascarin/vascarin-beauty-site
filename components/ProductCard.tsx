@@ -32,9 +32,9 @@ export default function ProductCard({ product }: ProductCardProps) {
     }
   };
 
-  // Tratamento seguro do estoque (considera vazio ou 0 como esgotado)
-  const estoqueBruto = product.estoque ?? product.quantidade;
-  const estoqueNum = estoqueBruto !== undefined && estoqueBruto !== '' ? Number(estoqueBruto) : 0;
+  // Tratamento infalível do estoque cobrindo todas as variações de colunas da planilha
+  const estoqueBruto = product.estoque ?? product.quantidade ?? product.disponibilidade ?? product.qtd ?? 0;
+  const estoqueNum = estoqueBruto !== undefined && estoqueBruto !== '' && !isNaN(Number(estoqueBruto)) ? Number(estoqueBruto) : 0;
   const isEsgotado = estoqueNum <= 0;
 
   // Função da Máscara de Telefone
