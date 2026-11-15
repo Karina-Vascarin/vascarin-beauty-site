@@ -101,16 +101,16 @@ export default function ProductCard({ product }: ProductCardProps) {
     registrarAviseMe(aviseName, avisePhone);
   };
 
-  // MONTAGEM DO CAMINHO DA IMAGEM E CONTROLE DE CACHE
+  // MONTAGEM DO CAMINHO DA IMAGEM: Se a célula estiver em branco, retorna vazio para cair no "Sem foto"
   let basePath = "";
-  if (product.imagem && !String(product.imagem).includes('default-image')) {
-    let rawPath = String(product.imagem).replace(/[\r\n]+/g, '').trim();
+  const imagemBruta = product.imagem ? String(product.imagem).trim() : "";
+  
+  if (imagemBruta && imagemBruta !== "" && !imagemBruta.includes('default-image')) {
+    let rawPath = imagemBruta.replace(/[\r\n]+/g, '').trim();
     if (rawPath.startsWith('/produtos/')) rawPath = rawPath.replace('/produtos/', '');
     if (rawPath.startsWith('produtos/')) rawPath = rawPath.replace('produtos/', '');
     const hasExtension = /\.(png|jpe?g|webp)$/i.test(rawPath);
     basePath = `/produtos/${rawPath}${hasExtension ? '' : '.png'}`;
-  } else if (product.id) {
-    basePath = `/produtos/${String(product.id).toLowerCase()}.png`;
   }
 
   const [imgSrc, setImgSrc] = useState(basePath);
@@ -121,7 +121,8 @@ export default function ProductCard({ product }: ProductCardProps) {
     setImgError(false);
   }, [basePath]);
 
-  const mostrarImagem = !!imgSrc && !imgError;
+  // Se basePath estiver vazio, força a exibição do "Sem foto"
+  const mostrarImagem = !!basePath && !!imgSrc && !imgError;
   const categoriaExibida = product.categoria || product.marca || 'Perfumes';
 
   return (
@@ -261,7 +262,7 @@ export default function ProductCard({ product }: ProductCardProps) {
                 <label className="text-[10px] font-bold text-gray-500 uppercase block mb-1">Seu WhatsApp</label>
                 <input 
                   type="text" 
-                  placeholder="(11) 99999-9999" 
+5                  placeholder="(11) 99999-9999" 
                   value={avisePhone} 
                   onChange={(e) => setAvisePhone(formatPhone(e.target.value))} 
                   className="w-full border border-gray-300 p-3 text-xs rounded-lg focus:outline-none focus:border-black"
