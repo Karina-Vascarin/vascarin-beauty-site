@@ -32,7 +32,9 @@ export default function ProductCard({ product }: ProductCardProps) {
     }
   };
 
-  const estoqueNum = Number(product.estoque ?? product.quantidade ?? 1);
+  // Tratamento seguro do estoque (considera vazio ou 0 como esgotado)
+  const estoqueBruto = product.estoque ?? product.quantidade;
+  const estoqueNum = estoqueBruto !== undefined && estoqueBruto !== '' ? Number(estoqueBruto) : 0;
   const isEsgotado = estoqueNum <= 0;
 
   // Função da Máscara de Telefone
@@ -101,16 +103,16 @@ export default function ProductCard({ product }: ProductCardProps) {
     registrarAviseMe(aviseName, avisePhone);
   };
 
-  // MONTAGEM DO CAMINHO DA IMAGEM E CONTROLE DE CACHE
+  // MONTAGEM DO CAMINHO DA IMAGEM E VERIFICAÇÃO DE CÉLULA EM BRANCO
   let basePath = "";
-  if (product.imagem && !String(product.imagem).includes('default-image')) {
-    let rawPath = String(product.imagem).replace(/[\r\n]+/g, '').trim();
+  const imagemValor = product.imagem ? String(product.imagem).trim() : "";
+
+  if (imagemValor !== "" && !imagemValor.includes('default-image')) {
+    let rawPath = imagemValor.replace(/[\r\n]+/g, '').trim();
     if (rawPath.startsWith('/produtos/')) rawPath = rawPath.replace('/produtos/', '');
     if (rawPath.startsWith('produtos/')) rawPath = rawPath.replace('produtos/', '');
     const hasExtension = /\.(png|jpe?g|webp)$/i.test(rawPath);
     basePath = `/produtos/${rawPath}${hasExtension ? '' : '.png'}`;
-  } else if (product.id) {
-    basePath = `/produtos/${String(product.id).toLowerCase()}.png`;
   }
 
   const [imgSrc, setImgSrc] = useState(basePath);
@@ -121,7 +123,7 @@ export default function ProductCard({ product }: ProductCardProps) {
     setImgError(false);
   }, [basePath]);
 
-  const mostrarImagem = !!imgSrc && !imgError;
+  const mostrarImagem = basePath !== "" && !!imgSrc && !imgError;
   const categoriaExibida = product.categoria || product.marca || 'Perfumes';
 
   return (
