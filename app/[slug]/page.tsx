@@ -123,7 +123,11 @@ export default async function ProductDetailPage({
           )}
 
           <div className="pt-2 flex flex-wrap items-center gap-3">
-            <ShareProductButton product={product} />
+            <ShareProductButton
+            productId={String(product?.id ?? "")}
+            productName={String(product?.nome ?? "")}
+            productCategory={String(product?.categoria || product?.marca || "")}
+            />
           </div>
         </div>
       </div>
