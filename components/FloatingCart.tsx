@@ -15,6 +15,7 @@ interface CupomAplicado {
 
 export default function FloatingCart() {
   const [isMounted, setIsMounted] = useState(false);
+  const [localOpen, setLocalOpen] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [hasAcceptedTerms, setHasAcceptedTerms] = useState(false);
 
@@ -23,10 +24,22 @@ export default function FloatingCart() {
 
   const cartStore = useCartStore() as any;
   const items = cartStore.items || [];
-  const isOpen = cartStore.isOpen;
-  const toggleCart = cartStore.toggleCart;
+  const storeIsOpen = Boolean(cartStore.isOpen);
+  const storeToggleCart = cartStore.toggleCart;
+  const storeCloseCart = cartStore.closeCart;
   const removeItem = cartStore.removeItem;
   const updateQuantity = cartStore.updateQuantity || cartStore.updateAmount || (() => {});
+
+  const isOpen = storeIsOpen || localOpen;
+
+  const handleCloseCart = useCallback(() => {
+    setLocalOpen(false);
+    if (typeof storeCloseCart === "function") {
+      storeCloseCart();
+    } else if (typeof storeToggleCart === "function" && storeIsOpen) {
+      storeToggleCart();
+    }
+  }, [storeCloseCart, storeToggleCart, storeIsOpen]);
 
   const [paymentMethod, setPaymentMethod] = useState<'pix' | 'credit'>('pix');
   const [selectedInstallment, setSelectedInstallment] = useState<number>(1);
@@ -55,6 +68,15 @@ export default function FloatingCart() {
         if (parsed.phone) setCustomerPhone(parsed.phone);
       } catch (err) {}
     }
+
+    const onOpenCartEvent = () => {
+      setLocalOpen(true);
+    };
+
+    window.addEventListener("vascarin:open-cart", onOpenCartEvent);
+    return () => {
+      window.removeEventListener("vascarin:open-cart", onOpenCartEvent);
+    };
   }, []);
 
   useEffect(() => {
@@ -147,7 +169,6 @@ export default function FloatingCart() {
     };
   }, [items, totalProducts]);
 
-  // Revalida o cupom aplicado quando os itens ou o subtotal mudam
   useEffect(() => {
     if (!appliedCoupon || !isMounted) return;
 
@@ -173,9 +194,7 @@ export default function FloatingCart() {
           setAppliedCoupon(null);
           setCouponError(resultado.motivo || 'O cupom foi removido por não atender mais às regras.');
         }
-      } catch {
-        // Mantém estado atual em falha temporária de rede
-      }
+      } catch {}
     })();
 
     return () => {
@@ -392,7 +411,7 @@ export default function FloatingCart() {
           <h2 className="text-sm font-black uppercase tracking-wider text-black">
             Sua Sacola ({items.length})
           </h2>
-          <button onClick={toggleCart} className="text-gray-400 hover:text-black transition-colors cursor-pointer text-lg font-bold">
+          <button onClick={handleCloseCart} className="text-gray-400 hover:text-black transition-colors cursor-pointer text-lg font-bold">
             ✕
           </button>
         </div>
@@ -402,7 +421,7 @@ export default function FloatingCart() {
           {items.length === 0 ? (
             <div className="flex-1 flex flex-col items-center justify-center text-center">
               <p className="text-gray-400 text-sm mb-4">Sua sacola está vazia.</p>
-              <button onClick={toggleCart} className="bg-black text-white text-xs font-bold uppercase px-6 py-3 hover:bg-zinc-800 transition-colors cursor-pointer rounded-lg">
+              <button onClick={handleCloseCart} className="bg-black text-white text-xs font-bold uppercase px-6 py-3 hover:bg-zinc-800 transition-colors cursor-pointer rounded-lg">
                 Ver Catálogo
               </button>
             </div>
@@ -466,7 +485,6 @@ export default function FloatingCart() {
                     />
                   </div>
 
-                  {/* PRAZO DE ENTREGA */}
                   <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg flex items-center gap-3">
                     <div className="text-[11px] text-amber-900 leading-tight">
                       <span className="font-bold block">Prazo de Entrega</span>
@@ -474,7 +492,6 @@ export default function FloatingCart() {
                     </div>
                   </div>
 
-                  {/* OPÇÃO DE FRETE / ENTREGA */}
                   <div>
                     <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">Forma de Entrega</h3>
                     <div className="grid grid-cols-2 gap-2 mb-3">
@@ -545,7 +562,6 @@ export default function FloatingCart() {
                 </div>
               )}
 
-              {/* Campo de Cupom disponível tanto na sacola quanto no checkout */}
               <div className="p-3.5 bg-gray-50 border border-gray-200 rounded-xl flex flex-col gap-2">
                 <label className="text-[10px] font-bold uppercase tracking-wider text-gray-600">
                   Cupom Promocional

@@ -18,6 +18,7 @@ export default function Header() {
   const cartStore = useCartStore() as any;
   const cartItems = cartStore.items || [];
   const toggleCart = cartStore.toggleCart;
+  const openCart = cartStore.openCart;
 
   useEffect(() => {
     setIsMounted(true);
@@ -34,6 +35,21 @@ export default function Header() {
       setTimeout(() => inputRef.current?.focus(), 50);
     }
   }, [searchOpen]);
+
+  const handleOpenCartClick = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (typeof openCart === "function") {
+      openCart();
+    } else if (typeof toggleCart === "function") {
+      toggleCart();
+    }
+
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("vascarin:open-cart"));
+    }
+  };
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -150,7 +166,7 @@ export default function Header() {
         <div style={{ display: "flex", alignItems: "center", flexShrink: 0 }} className="flex items-center shrink-0">
           <button
             type="button"
-            onClick={toggleCart}
+            onClick={handleOpenCartClick}
             style={{
               position: "relative",
               padding: "8px",
