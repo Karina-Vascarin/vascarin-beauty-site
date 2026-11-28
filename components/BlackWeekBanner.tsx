@@ -63,11 +63,11 @@ export default function BlackWeekBanner() {
     >
       <div className="max-w-5xl mx-auto flex flex-col items-center text-center gap-2">
         <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.2em] text-neutral-300">
-          SEMANA BLACK VASCARIN BEAUTY
+          SEMANA BLACK
         </p>
 
         <p className="text-sm sm:text-base md:text-lg font-extrabold uppercase tracking-wide leading-snug">
-          CUPOM{" "}
+          COM CUPOM{" "}
           <span className="underline decoration-white/70 underline-offset-4">
             BLACKVASCARIN
           </span>{" "}
