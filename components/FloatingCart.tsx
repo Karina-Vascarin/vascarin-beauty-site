@@ -183,13 +183,14 @@ export default function FloatingCart() {
     };
   }, [items, totalProducts, appliedCoupon?.codigo, isMounted, validarCodigoNaApi]);
 
-  const handleApplyCoupon = async () => {
-    if (!couponInput.trim() || items.length === 0) return;
+  const handleApplyCoupon = async (codigoDireto?: string) => {
+    const codigoAlvo = normalizarCodigoCupom(codigoDireto ?? couponInput);
+    if (!codigoAlvo || items.length === 0) return;
     setIsValidatingCoupon(true);
     setCouponError(null);
 
     try {
-      const resultado = await validarCodigoNaApi(couponInput);
+      const resultado = await validarCodigoNaApi(codigoAlvo);
       if (!resultado.ok) {
         setAppliedCoupon(null);
         setCouponError(resultado.motivo || 'Cupom inválido.');
@@ -206,6 +207,28 @@ export default function FloatingCart() {
       setCouponError('Erro ao validar o cupom. Tente novamente.');
     } finally {
       setIsValidatingCoupon(false);
+    }
+  };
+
+  const handlePasteCoupon = async () => {
+    setCouponError(null);
+    try {
+      if (!navigator?.clipboard?.readText) {
+        setCouponError('Seu navegador não permite colar automaticamente. Toque no campo e cole.');
+        return;
+      }
+      const text = await navigator.clipboard.readText();
+      const cleanCode = normalizarCodigoCupom(text || '');
+      if (!cleanCode) {
+        setCouponError('Nenhum código encontrado na área de transferência.');
+        return;
+      }
+      setCouponInput(cleanCode);
+      if (items.length > 0) {
+        await handleApplyCoupon(cleanCode);
+      }
+    } catch {
+      setCouponError('Permissão de colar bloqueada pelo navegador. Cole manualmente no campo.');
     }
   };
 
@@ -239,7 +262,6 @@ export default function FloatingCart() {
       const orderId = `VASC-${Date.now().toString().slice(-5)}`;
       const itemsSummary = items.map((i: any) => `${i.quantity || i.amount || 1}x ${i.nome}`).join(', ');
 
-      // Confirma o cupom no momento da finalização caso haja algum aplicado
       let cupomFinal: CupomAplicado | null = null;
       let descontoFinal = 0;
       if (appliedCoupon) {
@@ -304,12 +326,10 @@ export default function FloatingCart() {
         ...(cupomFinal ? { cupom_codigo: cupomFinal.codigo, desconto_aplicado: descontoFinal } : {})
       }]);
 
-      // Fallback caso as colunas cupom_codigo / desconto_aplicado ainda não existam em pedidos
       if (insertError) {
         await supabase.from('pedidos').insert([pedidoPayloadBase]);
       }
 
-      // Incrementa usos_atuais do cupom utilizado
       if (cupomFinal) {
         const { data: cupomAtual } = await supabase
           .from('cupons')
@@ -330,20 +350,20 @@ export default function FloatingCart() {
 
       await supabase.from('carrinhos_abandonados').delete().eq('telefone', cleanPhone);
 
-      let msg = `✨ NOVO PEDIDO #${orderId} ✨\n\n`;
-      msg += `👤 Cliente: ${customerName}\n📱 WhatsApp: ${customerPhone}\n\n`;
-      msg += `🛒 ITENS:\n`;
+      let msg = `NOVO PEDIDO #${orderId}\n\n`;
+      msg += `Cliente: ${customerName}\nWhatsApp: ${customerPhone}\n\n`;
+      msg += `ITENS:\n`;
       items.forEach((item: any) => {
         const qty = item.quantity || item.amount || 1;
-        msg += `• ${qty}x ${item.nome} — ${formatPrice(Number(item.preco) * qty)}\n`;
+        msg += `- ${qty}x ${item.nome} — ${formatPrice(Number(item.preco) * qty)}\n`;
       });
       if (cupomFinal && descontoFinal > 0) {
-        msg += `\n🎟️ Cupom (${cupomFinal.codigo}): -${formatPrice(descontoFinal)}`;
+        msg += `\nCupom (${cupomFinal.codigo}): -${formatPrice(descontoFinal)}`;
       }
-      msg += `\n🚚 Entrega: ${deliveryMethod === 'envio' ? `Envio (R$ ${FRETE_FIXO.toFixed(2)})` : 'A Combinar'}`;
-      msg += `\n💰 Total: *${formatPrice(totalPedidoFinal)}*\n`;
-      if (paymentUrl) msg += `\n🔗 Link InfinitePay: ${paymentUrl}\n`;
-      msg += `\n⚠️ *Atenção:* Se o pagamento não for realizado, o pedido será desconsiderado.`;
+      msg += `\nEntrega: ${deliveryMethod === 'envio' ? `Envio (R$ ${FRETE_FIXO.toFixed(2)})` : 'A Combinar'}`;
+      msg += `\nTotal: *${formatPrice(totalPedidoFinal)}*\n`;
+      if (paymentUrl) msg += `\nLink InfinitePay: ${paymentUrl}\n`;
+      msg += `\nAtenção: Se o pagamento não for realizado, o pedido será desconsiderado.`;
 
       window.open(`https://wa.me/5511992465042?text=${encodeURIComponent(msg)}`, '_blank');
 
@@ -446,9 +466,8 @@ export default function FloatingCart() {
                     />
                   </div>
 
-                  {/* CAIXINHA LARANJINHA COM O CAMINHÃOZINHO E PRAZO */}
+                  {/* PRAZO DE ENTREGA */}
                   <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg flex items-center gap-3">
-                    <span className="text-xl">🚚</span>
                     <div className="text-[11px] text-amber-900 leading-tight">
                       <span className="font-bold block">Prazo de Entrega</span>
                       <span>Envio estimado de 2 a 3 dias úteis.</span>
@@ -548,19 +567,42 @@ export default function FloatingCart() {
                     </button>
                   </div>
                 ) : (
-                  <div className="flex gap-2">
+                  <div className="flex items-center gap-1.5">
                     <input
                       type="text"
                       placeholder="Digite seu cupom"
                       value={couponInput}
                       onChange={(e) => setCouponInput(normalizarCodigoCupom(e.target.value))}
-                      className="flex-1 border border-gray-300 bg-white px-3 py-2 text-xs rounded-lg uppercase outline-none focus:border-black text-gray-900"
+                      className="flex-1 min-w-0 border border-gray-300 bg-white px-3 py-2 text-xs rounded-lg uppercase outline-none focus:border-black text-gray-900"
                     />
                     <button
                       type="button"
-                      onClick={handleApplyCoupon}
+                      onClick={handlePasteCoupon}
+                      disabled={isValidatingCoupon}
+                      title="Colar cupom"
+                      aria-label="Colar cupom"
+                      className="inline-flex items-center justify-center px-2.5 py-2 bg-gray-100 hover:bg-gray-200 text-gray-800 border border-gray-300 rounded-lg disabled:opacity-50 transition-colors cursor-pointer shrink-0"
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="14"
+                        height="14"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleApplyCoupon()}
                       disabled={isValidatingCoupon || !couponInput.trim()}
-                      className="px-4 py-2 bg-black text-white text-[11px] font-bold uppercase rounded-lg hover:bg-zinc-800 disabled:opacity-50 transition-colors cursor-pointer"
+                      className="px-3.5 py-2 bg-black text-white text-[11px] font-bold uppercase rounded-lg hover:bg-zinc-800 disabled:opacity-50 transition-colors cursor-pointer shrink-0"
                     >
                       {isValidatingCoupon ? 'Validando...' : 'Aplicar'}
                     </button>
