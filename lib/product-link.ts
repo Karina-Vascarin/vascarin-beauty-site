@@ -8,7 +8,7 @@ export function gerarSlugProduto(product: any): string {
 
   const sufixo = String(product?.id || "")
     .replace(/[^a-zA-Z0-9_-]/g, "")
-    .slice(0, 12);
+    .slice(0, 16);
 
   return sufixo ? `${base}-${sufixo}` : base || "produto";
 }
