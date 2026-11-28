@@ -32,7 +32,6 @@ export default function Footer() {
             </p>
             <p className="text-sm font-bold text-white">São Paulo - SP</p>
             <p className="text-xs text-neutral-300 mt-1">
-              Operação em São Paulo com envio para todo o Brasil.
             </p>
           </div>
 
@@ -42,7 +41,6 @@ export default function Footer() {
             </p>
             <p className="text-sm font-bold text-white">Envio para todo o Brasil</p>
             <p className="text-xs text-neutral-300 mt-1">
-              Despacho organizado com acompanhamento do pedido.
             </p>
           </div>
 
@@ -52,7 +50,6 @@ export default function Footer() {
             </p>
             <p className="text-sm font-bold text-white">Checkout InfinitePay</p>
             <p className="text-xs text-neutral-300 mt-1">
-              Ambiente de pagamento confiável e protegido via InfinitePay.
             </p>
           </div>
 
@@ -69,7 +66,6 @@ export default function Footer() {
               Instagram: @vascarin.beauty
             </a>
             <p className="text-xs text-neutral-300 mt-1">
-              Novidades, lançamentos e atendimento direto.
             </p>
           </div>
         </div>
