@@ -13,22 +13,25 @@ interface TimeLeft {
 }
 
 function calculateTimeLeft(): TimeLeft {
-  const diff = TARGET_DATE - Date.now();
+  const now = Date.now();
+  const diff = TARGET_DATE - now;
 
   if (diff <= 0) {
     return { days: 0, hours: 0, minutes: 0, seconds: 0, expired: true };
   }
 
-  const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-  const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
-  const minutes = Math.floor((diff / (1000 * 60)) % 60);
-  const seconds = Math.floor((diff / 1000) % 60);
+  const totalSeconds = Math.floor(diff / 1000);
+  const days = Math.floor(totalSeconds / 86400);
+  const remainingAfterDays = totalSeconds % 86400;
+  const hours = Math.floor(remainingAfterDays / 3600);
+  const minutes = Math.floor((remainingAfterDays % 3600) / 60);
+  const seconds = remainingAfterDays % 60;
 
   return { days, hours, minutes, seconds, expired: false };
 }
 
 function padZero(value: number): string {
-  return String(value).padStart(2, "0");
+  return String(Math.max(0, value)).padStart(2, "0");
 }
 
 export default function BlackWeekBanner() {
