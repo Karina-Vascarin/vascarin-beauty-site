@@ -1,6 +1,4 @@
 import Link from "next/link";
-import Image from "next/image";
-import { notFound } from "next/navigation";
 import { getProducts } from "@/lib/products";
 import { gerarSlugProduto } from "@/lib/product-link";
 import ShareProductButton from "@/components/ShareProductButton";
@@ -34,8 +32,8 @@ export default async function ProductDetailPage({
   params: Promise<{ slug?: string; id?: string }>;
 }) {
   const resolvedParams = await params;
-  const rawParam = resolvedParams.slug || resolvedParams.id || "";
-  const decodedSlug = decodeURIComponent(rawParam);
+  const rawParam = resolvedParams?.slug || resolvedParams?.id || "";
+  const decodedSlug = decodeURIComponent(String(rawParam));
 
   let products: any[] = [];
   try {
@@ -44,22 +42,47 @@ export default async function ProductDetailPage({
       ? JSON.parse(JSON.stringify(rawProducts))
       : [];
   } catch (err) {
-    console.error("Erro ao carregar produtos na página do produto:", err);
+    console.error("Erro ao carregar produtos:", err);
     products = [];
   }
 
   const foundProduct = products.find((item: any) => {
     if (!item) return false;
-    const itemSlug = gerarSlugProduto(item);
-    return itemSlug === decodedSlug || String(item?.id || "") === decodedSlug;
+    try {
+      const itemSlug = gerarSlugProduto(item);
+      return (
+        itemSlug === decodedSlug ||
+        String(item?.id ?? "") === decodedSlug ||
+        encodeURIComponent(String(item?.id ?? "")) === decodedSlug
+      );
+    } catch {
+      return String(item?.id ?? "") === decodedSlug;
+    }
   });
 
   if (!foundProduct) {
-    notFound();
+    return (
+      <main className="max-w-3xl mx-auto px-4 py-12 text-center">
+        <h1 className="text-lg font-black text-gray-900 mb-2">
+          Produto não encontrado
+        </h1>
+        <p className="text-xs text-gray-500 mb-6">
+          Esse link pode ter sido alterado ou o produto não está mais disponível.
+        </p>
+        <Link
+          href="/"
+          className="inline-flex items-center justify-center px-4 py-2 text-xs font-bold uppercase tracking-wider bg-black text-white rounded-xl"
+        >
+          Voltar ao catálogo
+        </Link>
+      </main>
+    );
   }
 
   const product = JSON.parse(JSON.stringify(foundProduct));
   const imageSrc = montarCaminhoImagem(product.imagem);
+  const nomeProduto = String(product.nome || "Produto");
+  const categoriaProduto = String(product.categoria || product.marca || "Perfumes");
 
   const precoNum =
     Number(
@@ -76,61 +99,56 @@ export default async function ProductDetailPage({
   }).format(precoNum);
 
   return (
-    <main className="max-w-4xl mx-auto px-4 py-8">
-      <div className="mb-6">
-        <Link
-          href="/"
-          className="text-xs font-bold uppercase tracking-wider text-gray-600 hover:text-black underline"
-        >
-          Voltar ao catálogo
+    <main className="max-w-5xl mx-auto px-4 py-6 sm:py-10">
+      <nav aria-label="Breadcrumb" className="mb-6 flex items-center gap-2 text-xs text-gray-500">
+        <Link href="/" className="hover:text-black underline">
+          Início
         </Link>
-      </div>
+        <span>/</span>
+        <span className="text-gray-900 font-medium truncate">{nomeProduto}</span>
+      </nav>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start bg-white border border-gray-200 rounded-2xl p-6">
-        <div className="relative aspect-square w-full bg-gray-50 rounded-xl overflow-hidden border border-gray-100">
+      <section className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start bg-white border border-gray-200 rounded-2xl p-5 sm:p-8">
+        <div className="aspect-square w-full bg-gray-50 rounded-xl border border-gray-100 flex items-center justify-center p-4 overflow-hidden">
           {imageSrc ? (
-            <Image
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
               src={imageSrc}
-              alt={String(product.nome || "Produto")}
-              fill
-              unoptimized
-              className="object-contain p-4"
+              alt={nomeProduto}
+              className="w-full h-full object-contain"
             />
           ) : (
-            <div className="w-full h-full flex items-center justify-center text-xs text-gray-400 font-bold uppercase tracking-widest">
+            <span className="text-xs font-bold uppercase tracking-widest text-gray-400">
               Sem foto
-            </div>
+            </span>
           )}
         </div>
 
         <div className="flex flex-col gap-4">
-          {(product.categoria || product.marca) && (
+          <div className="flex items-center justify-between gap-3">
             <span className="text-[11px] font-bold uppercase tracking-widest text-gray-500">
-              {String(product.categoria || product.marca)}
+              {categoriaProduto}
             </span>
-          )}
+            <ShareProductButton
+              productId={String(product.id ?? "")}
+              productName={nomeProduto}
+              productCategory={categoriaProduto}
+            />
+          </div>
 
-          <h1 className="text-xl sm:text-2xl font-black text-gray-900">
-            {String(product.nome)}
+          <h1 className="text-xl sm:text-2xl font-black text-gray-900 leading-snug">
+            {nomeProduto}
           </h1>
 
           <p className="text-2xl font-black text-black">{precoFormatado}</p>
 
           {product.descricao && (
-            <p className="text-xs sm:text-sm text-gray-700 leading-relaxed">
+            <p className="text-xs sm:text-sm text-gray-700 leading-relaxed whitespace-pre-line">
               {String(product.descricao)}
             </p>
           )}
-
-          <div className="pt-2 flex flex-wrap items-center gap-3">
-            <ShareProductButton
-            productId={String(product?.id ?? "")}
-            productName={String(product?.nome ?? "")}
-            productCategory={String(product?.categoria || product?.marca || "")}
-            />
-          </div>
         </div>
-      </div>
+      </section>
     </main>
   );
 }
