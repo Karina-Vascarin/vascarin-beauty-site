@@ -76,10 +76,16 @@ export async function getProducts() {
         } else if (cabecalho.includes('preco') || cabecalho.includes('valor') || cabecalho === 'preco atual') {
           const numeroLimpo = valor.replace('R$', '').replace(/\./g, '').replace(',', '.').trim();
           produto.preco = Number(numeroLimpo) || 0;
-        } else if (cabecalho.includes('estoque') || cabecalho.includes('quantidade') || cabecalho.includes('qtd')) {
+        } else if (
+          cabecalho.includes('estoque') ||
+          cabecalho.includes('quantidade') ||
+          cabecalho.includes('qtd') ||
+          cabecalho.includes('disponibilidade')
+        ) {
           const qtd = parseQuantidade(valor);
           produto.estoque = qtd;
           produto.quantidade = qtd;
+          produto.disponibilidade = qtd;
         } else if (cabecalho.includes('imagem') || cabecalho.includes('foto') || cabecalho.includes('img')) {
           produto.imagem = valor;
         } else if (cabecalho.includes('categoria')) {
