@@ -169,7 +169,11 @@ export default function ProductCard({ product }: ProductCardProps) {
               <span className="text-sm font-bold text-black">
                 R$ {Number(product.preco || product.valor || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
               </span>
-              <ShareProductButton product={product} />
+              <ShareProductButton
+                productId={String(product?.id ?? "")}
+                productName={String(product?.nome ?? "")}
+                productCategory={String(categoriaExibida)}
+              />
             </div>
 
             {isEsgotado ? (

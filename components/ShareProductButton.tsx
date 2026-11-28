@@ -5,12 +5,16 @@ import { supabase } from "@/lib/supabase";
 import { obterUrlProduto } from "@/lib/product-link";
 
 interface ShareProductButtonProps {
-  product: any;
+  productId?: string;
+  productName: string;
+  productCategory?: string;
   className?: string;
 }
 
 export default function ShareProductButton({
-  product,
+  productId = "",
+  productName,
+  productCategory = "",
   className = "",
 }: ShareProductButtonProps) {
   const [sharedFeedback, setSharedFeedback] = useState(false);
@@ -25,9 +29,9 @@ export default function ShareProductButton({
 
   const registrarCompartilhamento = async (canal: string, url: string) => {
     const payloadCompleto = {
-      produto_id: String(product?.id ?? ""),
-      produto_nome: String(product?.nome ?? ""),
-      categoria: String(product?.categoria ?? product?.marca ?? ""),
+      produto_id: productId,
+      produto_nome: productName,
+      categoria: productCategory,
       url_compartilhada: url,
       canal,
       cliente_nome: clientData?.name || null,
@@ -41,7 +45,7 @@ export default function ShareProductButton({
     if (error) {
       await supabase.from("compartilhamentos_produto").insert([
         {
-          produto_nome: String(product?.nome ?? ""),
+          produto_nome: productName,
           url_compartilhada: url,
           canal,
         },
@@ -53,8 +57,8 @@ export default function ShareProductButton({
     e.preventDefault();
     e.stopPropagation();
 
-    const url = obterUrlProduto(product);
-    const titulo = String(product?.nome || "Produto Vascarin Beauty");
+    const url = obterUrlProduto({ id: productId, nome: productName });
+    const titulo = productName || "Produto Vascarin Beauty";
     const texto = `Confira ${titulo} na Vascarin Beauty: ${url}`;
 
     let canal = "copiar_link";
