@@ -32,9 +32,16 @@ function padZero(value: number): string {
 }
 
 export default function BlackWeekBanner() {
-  const [timeLeft, setTimeLeft] = useState<TimeLeft>(() => calculateTimeLeft());
+  const [timeLeft, setTimeLeft] = useState<TimeLeft>({
+    days: 0,
+    hours: 0,
+    minutes: 0,
+    seconds: 0,
+    expired: false,
+  });
 
   useEffect(() => {
+    setTimeLeft(calculateTimeLeft());
     const timer = setInterval(() => {
       setTimeLeft(calculateTimeLeft());
     }, 1000);
@@ -57,7 +64,11 @@ export default function BlackWeekBanner() {
         </p>
 
         <p className="text-sm sm:text-base md:text-lg font-extrabold uppercase tracking-wide leading-snug">
-          CUPOM <span className="underline decoration-white/70 underline-offset-4">BLACKVASCARIN</span> NA CATEGORIA IMPORTADOS ATÉ 05/12 ÀS 23:59
+          CUPOM{" "}
+          <span className="underline decoration-white/70 underline-offset-4">
+            BLACKVASCARIN
+          </span>{" "}
+          NA CATEGORIA IMPORTADOS ATÉ 05/12 ÀS 23:59
         </p>
 
         <div className="flex items-start justify-center gap-3 sm:gap-5 mt-1">
@@ -70,7 +81,9 @@ export default function BlackWeekBanner() {
             </span>
           </div>
 
-          <span className="text-xl sm:text-2xl font-bold text-neutral-500 leading-none">:</span>
+          <span className="text-xl sm:text-2xl font-bold text-neutral-500 leading-none">
+            :
+          </span>
 
           <div className="flex flex-col items-center min-w-[52px]">
             <span className="text-2xl sm:text-3xl font-black tabular-nums leading-none">
@@ -81,7 +94,9 @@ export default function BlackWeekBanner() {
             </span>
           </div>
 
-          <span className="text-xl sm:text-2xl font-bold text-neutral-500 leading-none">:</span>
+          <span className="text-xl sm:text-2xl font-bold text-neutral-500 leading-none">
+            :
+          </span>
 
           <div className="flex flex-col items-center min-w-[52px]">
             <span className="text-2xl sm:text-3xl font-black tabular-nums leading-none">
@@ -92,7 +107,9 @@ export default function BlackWeekBanner() {
             </span>
           </div>
 
-          <span className="text-xl sm:text-2xl font-bold text-neutral-500 leading-none">:</span>
+          <span className="text-xl sm:text-2xl font-bold text-neutral-500 leading-none">
+            :
+          </span>
 
           <div className="flex flex-col items-center min-w-[52px]">
             <span className="text-2xl sm:text-3xl font-black tabular-nums leading-none">
