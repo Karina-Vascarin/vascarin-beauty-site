@@ -150,32 +150,32 @@ export default function AuthModal() {
           </svg>
         </button>
 
-        <div className="text-center mt-2">
+<div className="text-center mt-2">
           <span className="text-xs font-black uppercase tracking-widest text-black block mb-1">Vascarin Beauty</span>
           <h2 className="text-sm font-bold text-gray-800 pr-4 pl-4">Identifique-se para ver os preços exclusivos e catálogo.</h2>
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-3 mt-2">
           <div>
-            <label className="text-[10px] font-bold text-gray-500 uppercase block mb-1">Seu Nome</label>
+            <label className="text-[10px] font-bold text-gray-700 uppercase block mb-1">Seu Nome</label>
             <input 
               type="text" 
               placeholder="Digite seu nome" 
               value={name} 
               onChange={(e) => setName(e.target.value)}
-              className="w-full border border-gray-300 p-3 text-xs rounded-lg focus:outline-none focus:border-black"
+              className="w-full border border-gray-400 bg-white text-gray-900 placeholder:text-gray-500 p-3 text-xs rounded-lg focus:outline-none focus:border-black"
               required
             />
           </div>
 
           <div>
-            <label className="text-[10px] font-bold text-gray-500 uppercase block mb-1">Seu WhatsApp</label>
+            <label className="text-[10px] font-bold text-gray-700 uppercase block mb-1">Seu WhatsApp</label>
             <input 
               type="text" 
               placeholder="(11) 99999-9999" 
               value={phone} 
               onChange={(e) => setPhone(formatPhone(e.target.value))} 
-              className="w-full border border-gray-300 p-3 text-xs rounded-lg focus:outline-none focus:border-black"
+              className="w-full border border-gray-400 bg-white text-gray-900 placeholder:text-gray-500 p-3 text-xs rounded-lg focus:outline-none focus:border-black"
               required
             />
           </div>
