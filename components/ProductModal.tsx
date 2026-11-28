@@ -62,7 +62,6 @@ export default function ProductModal({ product, isOpen, onClose, onAddToCart }: 
 
             {/* DESCRIÇÃO MAIOR (Aparece apenas aqui) */}
             <div className="border-t border-gray-100 pt-3 mt-2">
-              <h4 className="text-[11px] font-bold uppercase text-gray-500 mb-1">Sobre o produto:</h4>
               <p className="text-xs text-gray-600 leading-relaxed max-h-40 overflow-y-auto">
                 {product.descricao_completa || product.descricao || "Fragrância de alta fixação e excelente qualidade, ideal para todas as ocasiões."}
               </p>
