@@ -71,7 +71,7 @@ export default function BlackWeekBanner() {
           <span className="underline decoration-white/70 underline-offset-4">
             BLACKVASCARIN
           </span>{" "}
-          NA CATEGORIA IMPORTADOS
+          DE 10% NA CATEGORIA IMPORTADOS
         </p>
 
         <div className="flex items-start justify-center gap-3 sm:gap-5 mt-1">
