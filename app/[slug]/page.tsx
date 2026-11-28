@@ -10,20 +10,26 @@ export const dynamic = "force-dynamic";
 export default async function ProductDetailPage({
   params,
 }: {
-  params: Promise<{ slug: string }>;
+  params: Promise<{ slug?: string; id?: string }>;
 }) {
-  const { slug } = await params;
-  const decodedSlug = decodeURIComponent(slug || "");
-  const products = await getProducts();
+  const resolvedParams = await params;
+  const rawParam = resolvedParams.slug || resolvedParams.id || "";
+  const decodedSlug = decodeURIComponent(rawParam);
+  const rawProducts = await getProducts();
+  const products = Array.isArray(rawProducts)
+    ? JSON.parse(JSON.stringify(rawProducts))
+    : [];
 
-  const product = products.find((item: any) => {
+  const foundProduct = products.find((item: any) => {
     const itemSlug = gerarSlugProduto(item);
     return itemSlug === decodedSlug || String(item?.id || "") === decodedSlug;
   });
 
-  if (!product) {
+  if (!foundProduct) {
     notFound();
   }
+
+  const product = JSON.parse(JSON.stringify(foundProduct));
 
   let imageSrc = "";
   const semImagem =
@@ -39,13 +45,14 @@ export default async function ProductDetailPage({
     imageSrc = encodeURI(`/produtos/${rawPath}${hasExtension ? "" : ".png"}`);
   }
 
-  const precoNum = Number(
-    String(product.preco ?? 0)
-      .replace("R$", "")
-      .replace(/\./g, "")
-      .replace(",", ".")
-      .trim()
-  ) || 0;
+  const precoNum =
+    Number(
+      String(product.preco ?? product.valor ?? 0)
+        .replace("R$", "")
+        .replace(/\./g, "")
+        .replace(",", ".")
+        .trim()
+    ) || 0;
 
   const precoFormatado = new Intl.NumberFormat("pt-BR", {
     style: "currency",
@@ -81,9 +88,9 @@ export default async function ProductDetailPage({
         </div>
 
         <div className="flex flex-col gap-4">
-          {product.categoria && (
+          {(product.categoria || product.marca) && (
             <span className="text-[11px] font-bold uppercase tracking-widest text-gray-500">
-              {String(product.categoria)}
+              {String(product.categoria || product.marca)}
             </span>
           )}
 
