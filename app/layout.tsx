@@ -1,24 +1,20 @@
 import './globals.css';
 import Header from '@/components/Header'; // Importe o componente do cabeçalho
 import AuthModal from '@/components/AuthModal';
+import BlackWeekBanner from "@/components/BlackWeekBanner";
 
 export const metadata = {
   title: 'Vascarin Beauty',
   description: 'Sua loja de perfumes e cosméticos',
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="pt-BR">
       <body>
-        <Header /> {/* O logo e o cabeçalho vão renderizar aqui */}
+        <BlackWeekBanner />
         {children}
       </body>
-      <AuthModal />
     </html>
   );
 }
