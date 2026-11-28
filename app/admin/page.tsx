@@ -9,9 +9,14 @@ export default function AdminDashboard() {
   const [loginPassword, setLoginPassword] = useState('');
   const [loginError, setLoginError] = useState('');
 
-  const [activeTab, setActiveTab] = useState<'pedidos' | 'abandonados' | 'favoritos' | 'clientes' | 'historico' | 'novo' | 'mensagens' | 'estoque' | 'espera' | 'buscas'>('pedidos');
+  const [activeTab, setActiveTab] = useState<'pedidos' | 'abandonados' | 'favoritos' | 'clientes' | 'historico' | 'novo' | 'mensagens' | 'estoque' | 'espera' | 'buscas' | 'automacao'>('pedidos');
   const [searchQuery, setSearchQuery] = useState('');
   const [estoqueSubTab, setEstoqueSubTab] = useState<'atual' | 'log'>('atual');
+
+  // ESTADOS DA AUTOMAÇÃO NA NUVEM
+  const [automacaoLoading, setAutomacaoLoading] = useState(false);
+  const [automacaoStatus, setAutomacaoStatus] = useState<{ tipo: 'ok' | 'erro'; texto: string } | null>(null);
+  const [ultimaExecucao, setUltimaExecucao] = useState<string | null>(null);
 
   const [pedidos, setPedidos] = useState<any[]>([]);
   const [abandonados, setAbandonados] = useState<any[]>([]);
@@ -40,7 +45,41 @@ export default function AdminDashboard() {
       setIsLoggedIn(true);
       carregarTudo();
     }
+    const salva = localStorage.getItem('vascarin_ultima_automacao');
+    if (salva) setUltimaExecucao(salva);
   }, []);
+
+  const handleDispararAutomacao = async () => {
+    setAutomacaoLoading(true);
+    setAutomacaoStatus(null);
+
+    try {
+      const res = await fetch('/api/disparar-automacao', { method: 'POST' });
+      const data = await res.json();
+
+      if (!res.ok) {
+        setAutomacaoStatus({
+          tipo: 'erro',
+          texto: data.error || 'Não foi possível iniciar a automação.',
+        });
+      } else {
+        const agora = new Date().toLocaleString('pt-BR');
+        setUltimaExecucao(agora);
+        localStorage.setItem('vascarin_ultima_automacao', agora);
+        setAutomacaoStatus({
+          tipo: 'ok',
+          texto: data.message || 'Automação iniciada na nuvem!',
+        });
+      }
+    } catch {
+      setAutomacaoStatus({
+        tipo: 'erro',
+        texto: 'Erro de conexão ao tentar acionar o servidor.',
+      });
+    } finally {
+      setAutomacaoLoading(false);
+    }
+  };
 
   const carregarTudo = async () => {
     const { data: ped } = await supabase.from('pedidos').select('*').order('created_at', { ascending: false });
@@ -93,7 +132,6 @@ export default function AdminDashboard() {
             const estavaDisponivelAntes = estadoAnteriorMap[nomeExato];
 
             if (estavaDisponivelAntes !== undefined && estavaDisponivelAntes !== disponivelAgora) {
-              
               const jaTemLogRecente = logsAtuais.slice(0, 3).some((log: any) => 
                 log.produto === nomeExato && log.tipo === (disponivelAgora ? 'Chegou' : 'Esgotou')
               );
@@ -416,6 +454,7 @@ export default function AdminDashboard() {
             <button onClick={() => switchTab('estoque')} className={`px-4 py-2 text-xs font-bold uppercase rounded-lg transition-colors ${activeTab === 'estoque' ? 'bg-white text-black' : 'bg-zinc-800 text-white hover:bg-zinc-700'}`}>📋 Estoque</button>
             <button onClick={() => switchTab('novo')} className={`px-4 py-2 text-xs font-bold uppercase rounded-lg transition-colors ${activeTab === 'novo' ? 'bg-white text-black' : 'bg-zinc-800 text-white hover:bg-zinc-700'}`}>+ Venda Manual</button>
             <button onClick={() => switchTab('mensagens')} className={`px-4 py-2 text-xs font-bold uppercase rounded-lg transition-colors ${activeTab === 'mensagens' ? 'bg-white text-black' : 'bg-blue-600 text-white hover:bg-blue-700'}`}>💬 Scripts</button>
+            <button onClick={() => switchTab('automacao')} className={`px-4 py-2 text-xs font-bold uppercase rounded-lg transition-colors ${activeTab === 'automacao' ? 'bg-white text-black' : 'bg-emerald-600 text-white hover:bg-emerald-700'}`}>⚡ Automação</button>
             <button onClick={handleLogout} className="px-4 py-2 text-xs font-bold uppercase rounded-lg bg-red-600 text-white hover:bg-red-700 transition-colors cursor-pointer">Sair</button>
           </div>
         </div>
@@ -442,6 +481,63 @@ export default function AdminDashboard() {
         </div>
 
         <div className="p-6 md:p-8">
+
+          {activeTab === 'automacao' && (
+            <div className="max-w-2xl">
+              <div className="border-b border-gray-100 pb-4 mb-6">
+                <h2 className="text-sm font-black uppercase text-black">Atualização Automática na Nuvem</h2>
+                <p className="text-xs text-gray-500 mt-1">
+                  Dispare o robô Playwright diretamente pelos servidores do GitHub, sem precisar deixar seu computador ligado.
+                </p>
+              </div>
+
+              <div className="border border-gray-200 rounded-2xl p-6 bg-gray-50 flex flex-col gap-5">
+                <div className="flex flex-col gap-1">
+                  <span className="text-xs font-bold uppercase text-black">Sincronizar Catálogo e Estoque</span>
+                  <span className="text-xs text-gray-600">
+                    Ao clicar abaixo, o sistema inicia a rotina na nuvem. O processo completo costuma levar entre 1 e 3 minutos para finalizar.
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={handleDispararAutomacao}
+                    disabled={automacaoLoading}
+                    className="px-6 py-3.5 bg-black text-white text-xs font-bold uppercase rounded-xl hover:bg-zinc-800 disabled:opacity-50 transition-colors cursor-pointer"
+                  >
+                    {automacaoLoading ? 'Iniciando na nuvem...' : '⚡ Atualizar Site Agora (Sem PC)'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={carregarTudo}
+                    className="px-4 py-3.5 bg-white border border-gray-300 text-gray-700 text-xs font-bold uppercase rounded-xl hover:bg-gray-100 transition-colors cursor-pointer"
+                  >
+                    🔄 Recarregar Dados do Painel
+                  </button>
+                </div>
+
+                {automacaoStatus && (
+                  <div
+                    className={`p-4 rounded-xl text-xs font-bold border ${
+                      automacaoStatus.tipo === 'ok'
+                        ? 'bg-green-50 text-green-800 border-green-200'
+                        : 'bg-red-50 text-red-800 border-red-200'
+                    }`}
+                  >
+                    {automacaoStatus.texto}
+                  </div>
+                )}
+
+                {ultimaExecucao && (
+                  <p className="text-[11px] text-gray-500">
+                    Último disparo manual pelo painel: <strong className="text-black">{ultimaExecucao}</strong>
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
           
           {activeTab === 'pedidos' && (
             <div>
@@ -1100,7 +1196,6 @@ export default function AdminDashboard() {
                   <div className="bg-gray-50 p-5 rounded-xl border border-gray-200">
                     <h3 className="text-xs font-bold uppercase text-gray-700 mb-3">2. Selecionar Perfumes</h3>
                     
-                    {/* SELETOR DE PERFUMES LIMPO E ORGANIZADO */}
                     <div className="flex gap-2">
                       <select 
                         value={selectedProduct} 
