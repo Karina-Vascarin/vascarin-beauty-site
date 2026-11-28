@@ -13,9 +13,11 @@ from playwright.sync_api import sync_playwright
 print("2. Bibliotecas importadas com sucesso.")
 sys.stdout.flush()
 
+
 def resource_path(relative_path: str) -> str:
     base_path = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
     return os.path.join(base_path, relative_path)
+
 
 SPREADSHEET_ID = "1thPkJFXfqg-2ftTF6V1OT7b21Rm4GD9yjbF-bfvv3RA"
 TAB_NAME = "todos"
@@ -39,13 +41,14 @@ def conectar_google_sheets():
     sheet = client.open_by_key(SPREADSHEET_ID).worksheet(TAB_NAME)
     return sheet
 
+
 # ---------------------------------------------------------------------------
 # 3. Loop Principal de Atualização de Estoque em Lote
 # ---------------------------------------------------------------------------
 def main():
     print("Conectando ao Google Sheets...")
     worksheet = conectar_google_sheets()
-    
+
     # Carrega todos os registros da planilha para um DataFrame do pandas
     dados_existentes = worksheet.get_all_records()
     if not dados_existentes:
@@ -53,7 +56,7 @@ def main():
         return
 
     df = pd.DataFrame(dados_existentes)
-    
+
     if "Nome pesquisa" not in df.columns or "Estoque" not in df.columns:
         print("Erro: As colunas 'Nome pesquisa' e/ou 'Estoque' não foram encontradas na planilha.")
         return
@@ -90,19 +93,19 @@ def main():
 
         for cat_nome in CATEGORIAS:
             print(f"\n--- Verificando Categoria: {cat_nome} ---")
-            
+
             page.evaluate("window.scrollTo(0, 0)")
             page.wait_for_timeout(1500)
 
             elem_cat = page.locator('.vz-secao-categorias__item, .vz-categoria-card, body').get_by_text(cat_nome, exact=True).first
-            
+
             if not elem_cat.is_visible(timeout=5000):
                 elem_cat = page.get_by_text(cat_nome).first
 
             if not elem_cat.is_visible():
                 print(f"Categoria '{cat_nome}' não encontrada. Pulando...")
                 continue
-                
+
             elem_cat.scroll_into_view_if_needed()
             page.wait_for_timeout(1000)
             elem_cat.click()
@@ -110,7 +113,7 @@ def main():
 
             print("Carregando todos os produtos da categoria...")
             btn_ver_todos = page.locator('button').filter(has_text="Ver todos os produtos").first
-            
+
             tentativas = 0
             max_tentativas = 60
             while tentativas < max_tentativas:
@@ -143,7 +146,7 @@ def main():
                         estoque_encontrado_no_site[nome_pesquisa] = estoque
                         print(f"[ESTOQUE CAPTURADO] {nome_pesquisa} -> {estoque}")
 
-                except Exception as err:
+                except Exception:
                     continue
 
         browser.close()
@@ -172,17 +175,30 @@ def main():
             'values': [[novo_estoque]]
         })
 
-    # Envia tudo de uma única vez para o Google Sheets (Evita o erro 429 de cota excedida)
+    # Envia em lotes menores (ex: 100 células por chamada) para evitar erro 429 ou limite da API
     if batch_data:
-        worksheet.batch_update(batch_data)
+        tamanho_lote = 100
+        for inicio in range(0, len(batch_data), tamanho_lote):
+            lote = batch_data[inicio : inicio + tamanho_lote]
+            worksheet.batch_update(lote)
+            time.sleep(1)
         print("\nAtualização de estoque em lote concluída com sucesso!")
     else:
         print("\nNenhum estoque para atualizar.")
 
+
 if __name__ == "__main__":
+    rodando_no_actions = os.environ.get("GITHUB_ACTIONS") == "true"
+    erro_ocorreu = False
+
     try:
         main()
     except Exception as e:
+        erro_ocorreu = True
         print(f"\n[ERRO CRÍTICO]: {e}")
     finally:
-        input("\nPressione ENTER para fechar o console...")
+        if not rodando_no_actions:
+            input("\nPressione ENTER para fechar o console...")
+
+    if erro_ocorreu:
+        sys.exit(1)
