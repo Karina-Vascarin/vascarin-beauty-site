@@ -13,7 +13,7 @@ export default function ShareProductButton({
   product,
   className = "",
 }: ShareProductButtonProps) {
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [sharedFeedback, setSharedFeedback] = useState(false);
   const [clientData, setClientData] = useState<{ name?: string; phone?: string } | null>(null);
 
   useEffect(() => {
@@ -67,58 +67,55 @@ export default function ShareProductButton({
           url,
         });
         canal = "natura_share";
-        setStatusMsg("Compartilhado");
       } else if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(url);
         canal = "copiar_link";
-        setStatusMsg("Link copiado");
-      } else {
-        setStatusMsg(url);
       }
     } catch (err: any) {
       if (err?.name === "AbortError") return;
       if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(url).catch(() => {});
         canal = "copiar_link";
-        setStatusMsg("Link copiado");
       }
     }
+
+    setSharedFeedback(true);
+    setTimeout(() => setSharedFeedback(false), 1800);
 
     try {
       await registrarCompartilhamento(canal, url);
     } catch (dbErr) {
       console.error("Erro ao registrar compartilhamento:", dbErr);
     }
-
-    setTimeout(() => setStatusMsg(null), 2500);
   };
 
   return (
     <button
       type="button"
       onClick={handleShare}
-      title="Compartilhar produto"
+      title={sharedFeedback ? "Link copiado/compartilhado" : "Compartilhar produto"}
       aria-label="Compartilhar produto"
-      className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider border border-gray-300 bg-white text-gray-900 rounded-lg hover:border-black transition-colors cursor-pointer ${className}`}
+      className={`inline-flex items-center justify-center w-8 h-8 rounded-full border transition-colors cursor-pointer shrink-0 ${
+        sharedFeedback
+          ? "bg-black text-white border-black"
+          : "bg-white text-gray-800 border-gray-200 hover:border-black hover:text-black"
+      } ${className}`}
     >
       <svg
         xmlns="http://www.w3.org/2000/svg"
-        width="14"
-        height="14"
+        width="15"
+        height="15"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
-        strokeWidth="2"
+        strokeWidth="1.8"
         strokeLinecap="round"
         strokeLinejoin="round"
+        aria-hidden="true"
       >
-        <circle cx="18" cy="5" r="3"></circle>
-        <circle cx="6" cy="12" r="3"></circle>
-        <circle cx="18" cy="19" r="3"></circle>
-        <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
-        <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+        <path d="M22 2L11 13"></path>
+        <path d="M22 2L15 22L11 13L2 9L22 2Z"></path>
       </svg>
-      <span>{statusMsg || "Compartilhar"}</span>
     </button>
   );
 }

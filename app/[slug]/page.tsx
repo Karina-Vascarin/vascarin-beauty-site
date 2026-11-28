@@ -7,6 +7,27 @@ import ShareProductButton from "@/components/ShareProductButton";
 
 export const dynamic = "force-dynamic";
 
+function montarCaminhoImagem(imagemRaw: unknown): string {
+  if (!imagemRaw) return "";
+  let rawPath = String(imagemRaw).replace(/[\r\n]+/g, "").trim();
+  if (!rawPath || rawPath === ".png" || rawPath.includes("default-image")) {
+    return "";
+  }
+  if (rawPath.startsWith("/produtos/")) {
+    rawPath = rawPath.replace("/produtos/", "");
+  } else if (rawPath.startsWith("produtos/")) {
+    rawPath = rawPath.replace("produtos/", "");
+  }
+  rawPath = rawPath.trim();
+  if (!rawPath || rawPath === ".png") return "";
+
+  const hasExtension = /\.(png|jpe?g|webp)$/i.test(rawPath);
+  const nomeArquivo = hasExtension ? rawPath : `${rawPath}.png`;
+  if (nomeArquivo.startsWith(".")) return "";
+
+  return encodeURI(`/produtos/${nomeArquivo}`);
+}
+
 export default async function ProductDetailPage({
   params,
 }: {
@@ -15,12 +36,20 @@ export default async function ProductDetailPage({
   const resolvedParams = await params;
   const rawParam = resolvedParams.slug || resolvedParams.id || "";
   const decodedSlug = decodeURIComponent(rawParam);
-  const rawProducts = await getProducts();
-  const products = Array.isArray(rawProducts)
-    ? JSON.parse(JSON.stringify(rawProducts))
-    : [];
+
+  let products: any[] = [];
+  try {
+    const rawProducts = await getProducts();
+    products = Array.isArray(rawProducts)
+      ? JSON.parse(JSON.stringify(rawProducts))
+      : [];
+  } catch (err) {
+    console.error("Erro ao carregar produtos na página do produto:", err);
+    products = [];
+  }
 
   const foundProduct = products.find((item: any) => {
+    if (!item) return false;
     const itemSlug = gerarSlugProduto(item);
     return itemSlug === decodedSlug || String(item?.id || "") === decodedSlug;
   });
@@ -30,20 +59,7 @@ export default async function ProductDetailPage({
   }
 
   const product = JSON.parse(JSON.stringify(foundProduct));
-
-  let imageSrc = "";
-  const semImagem =
-    !product.imagem || String(product.imagem).includes("default-image");
-  if (!semImagem) {
-    let rawPath = String(product.imagem).replace(/[\r\n]+/g, "").trim();
-    if (rawPath.startsWith("/produtos/")) {
-      rawPath = rawPath.replace("/produtos/", "");
-    } else if (rawPath.startsWith("produtos/")) {
-      rawPath = rawPath.replace("produtos/", "");
-    }
-    const hasExtension = /\.(png|jpe?g|webp)$/i.test(rawPath);
-    imageSrc = encodeURI(`/produtos/${rawPath}${hasExtension ? "" : ".png"}`);
-  }
+  const imageSrc = montarCaminhoImagem(product.imagem);
 
   const precoNum =
     Number(
@@ -81,8 +97,8 @@ export default async function ProductDetailPage({
               className="object-contain p-4"
             />
           ) : (
-            <div className="w-full h-full flex items-center justify-center text-xs text-gray-400">
-              Sem imagem
+            <div className="w-full h-full flex items-center justify-center text-xs text-gray-400 font-bold uppercase tracking-widest">
+              Sem foto
             </div>
           )}
         </div>
