@@ -15,4 +15,9 @@ jobs:
           python -m pip install --upgrade pip
           pip install playwright pandas openpyxl gspread google-auth
           playwright install --with-deps chromium
+      - name: Criar credenciais do Google Sheets
+        env:
+          GOOGLE_CREDENTIALS_JSON: ${{ secrets.GOOGLE_CREDENTIALS_JSON }}
+        run: |
+          echo "$GOOGLE_CREDENTIALS_JSON" > scripts/credenciais.json
       - run: python scripts/atualizar.py
