@@ -13,6 +13,6 @@ jobs:
           python-version: "3.11"
       - run: |
           python -m pip install --upgrade pip
-          pip install playwright pandas openpyxl
+          pip install playwright pandas openpyxl gspread google-auth
           playwright install --with-deps chromium
-      - run: python scripts/atualizar.py  
+      - run: python scripts/atualizar.py
