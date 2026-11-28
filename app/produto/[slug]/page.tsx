@@ -2,6 +2,8 @@ import Link from "next/link";
 import { getProducts } from "@/lib/products";
 import { gerarSlugProduto } from "@/lib/product-link";
 import ProductShowcaseView from "@/components/ProductShowcaseView";
+import FloatingCart from "@/components/FloatingCart";
+import FloatingActions from "@/components/FloatingActions";
 
 export const dynamic = "force-dynamic";
 
@@ -129,7 +131,7 @@ export default async function ProductPage({
     }));
 
   return (
-    <main className="min-h-screen bg-white">
+    <main className="min-h-screen bg-white pb-24">
       <ProductShowcaseView
         productId={productId}
         productName={productName}
@@ -140,6 +142,9 @@ export default async function ProductPage({
         images={images}
         relatedProducts={relatedProducts}
       />
+
+      <FloatingActions />
+      <FloatingCart />
     </main>
   );
 }
