@@ -5,6 +5,21 @@ import ProductShowcaseView from "@/components/ProductShowcaseView";
 
 export const dynamic = "force-dynamic";
 
+function parsePreco(valorRaw: unknown): number {
+  if (typeof valorRaw === "number") {
+    return Number.isFinite(valorRaw) ? valorRaw : 0;
+  }
+  const texto = String(valorRaw ?? "")
+    .replace("R$", "")
+    .trim();
+  if (!texto) return 0;
+
+  if (texto.includes(",")) {
+    return Number(texto.replace(/\./g, "").replace(",", ".")) || 0;
+  }
+  return Number(texto) || 0;
+}
+
 function montarCaminhoImagem(imagemRaw: unknown): string {
   if (!imagemRaw) return "";
   let rawPath = String(imagemRaw).replace(/[\r\n]+/g, "").trim();
@@ -80,15 +95,7 @@ export default async function ProductPage({
     foundProduct?.categoria || foundProduct?.marca || "Perfumes"
   );
   const productDescription = String(foundProduct?.descricao ?? "");
-
-  const priceNumber =
-    Number(
-      String(foundProduct?.preco ?? foundProduct?.valor ?? 0)
-        .replace("R$", "")
-        .replace(/\./g, "")
-        .replace(",", ".")
-        .trim()
-    ) || 0;
+  const priceNumber = parsePreco(foundProduct?.preco ?? foundProduct?.valor);
 
   const estoqueBruto =
     foundProduct?.estoque ??
@@ -116,14 +123,7 @@ export default async function ProductPage({
       id: String(item?.id ?? ""),
       nome: String(item?.nome ?? "Produto"),
       slug: gerarSlugProduto(item),
-      preco:
-        Number(
-          String(item?.preco ?? item?.valor ?? 0)
-            .replace("R$", "")
-            .replace(/\./g, "")
-            .replace(",", ".")
-            .trim()
-        ) || 0,
+      preco: parsePreco(item?.preco ?? item?.valor),
       imagem: montarCaminhoImagem(item?.imagem),
       categoria: String(item?.categoria || item?.marca || "Perfumes"),
     }));
