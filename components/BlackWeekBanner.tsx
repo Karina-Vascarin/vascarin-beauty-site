@@ -58,7 +58,7 @@ export default function BlackWeekBanner() {
 
   return (
     <section
-      aria-label="Semana Black Vascarin Beauty"
+      aria-label="Semana Black"
       className="w-full bg-black text-white px-4 py-4 border-b border-neutral-800"
     >
       <div className="max-w-5xl mx-auto flex flex-col items-center text-center gap-2">
@@ -71,7 +71,6 @@ export default function BlackWeekBanner() {
           <span className="underline decoration-white/70 underline-offset-4">
             BLACKVASCARIN
           </span>{" "}
-          NA CATEGORIA IMPORTADOS ATÉ 05/12 ÀS 23:59
         </p>
 
         <div className="flex items-start justify-center gap-3 sm:gap-5 mt-1">
