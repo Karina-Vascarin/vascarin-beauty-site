@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
+import CuponsTab from './CuponsTab';
 
 export default function AdminDashboard() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -9,7 +10,7 @@ export default function AdminDashboard() {
   const [loginPassword, setLoginPassword] = useState('');
   const [loginError, setLoginError] = useState('');
 
-  const [activeTab, setActiveTab] = useState<'pedidos' | 'abandonados' | 'favoritos' | 'clientes' | 'historico' | 'novo' | 'mensagens' | 'estoque' | 'espera' | 'buscas' | 'automacao'>('pedidos');
+  const [activeTab, setActiveTab] = useState<'pedidos' | 'abandonados' | 'favoritos' | 'clientes' | 'historico' | 'novo' | 'mensagens' | 'estoque' | 'espera' | 'buscas' | 'automacao' | 'cupons'>('pedidos');
   const [searchQuery, setSearchQuery] = useState('');
   const [estoqueSubTab, setEstoqueSubTab] = useState<'atual' | 'log'>('atual');
 
@@ -452,6 +453,7 @@ export default function AdminDashboard() {
             <button onClick={() => switchTab('buscas')} className={`px-4 py-2 text-xs font-bold uppercase rounded-lg transition-colors ${activeTab === 'buscas' ? 'bg-white text-black' : 'bg-zinc-800 text-white hover:bg-zinc-700'}`}>🔍 Buscas</button>
             <button onClick={() => switchTab('historico')} className={`px-4 py-2 text-xs font-bold uppercase rounded-lg transition-colors ${activeTab === 'historico' ? 'bg-white text-black' : 'bg-zinc-800 text-white hover:bg-zinc-700'}`}>🕒 Histórico</button>
             <button onClick={() => switchTab('estoque')} className={`px-4 py-2 text-xs font-bold uppercase rounded-lg transition-colors ${activeTab === 'estoque' ? 'bg-white text-black' : 'bg-zinc-800 text-white hover:bg-zinc-700'}`}>📋 Estoque</button>
+            <button onClick={() => switchTab('cupons')} className={`px-4 py-2 text-xs font-bold uppercase rounded-lg transition-colors ${activeTab === 'cupons' ? 'bg-white text-black' : 'bg-amber-600 text-white hover:bg-amber-700'}`}>🎟️ Cupons</button>
             <button onClick={() => switchTab('novo')} className={`px-4 py-2 text-xs font-bold uppercase rounded-lg transition-colors ${activeTab === 'novo' ? 'bg-white text-black' : 'bg-zinc-800 text-white hover:bg-zinc-700'}`}>+ Venda Manual</button>
             <button onClick={() => switchTab('mensagens')} className={`px-4 py-2 text-xs font-bold uppercase rounded-lg transition-colors ${activeTab === 'mensagens' ? 'bg-white text-black' : 'bg-blue-600 text-white hover:bg-blue-700'}`}>💬 Scripts</button>
             <button onClick={() => switchTab('automacao')} className={`px-4 py-2 text-xs font-bold uppercase rounded-lg transition-colors ${activeTab === 'automacao' ? 'bg-white text-black' : 'bg-emerald-600 text-white hover:bg-emerald-700'}`}>⚡ Automação</button>
@@ -481,6 +483,14 @@ export default function AdminDashboard() {
         </div>
 
         <div className="p-6 md:p-8">
+
+          {activeTab === 'cupons' && (
+            <CuponsTab
+              categoriasDisponiveis={Array.from(
+                new Set(storeProducts.map((p: any) => p.categoria).filter(Boolean))
+              )}
+            />
+          )}
 
           {activeTab === 'automacao' && (
             <div className="max-w-2xl">
@@ -1247,4 +1257,4 @@ export default function AdminDashboard() {
       </div>
     </div>
   );
-}
+}   
