@@ -1,16 +1,23 @@
 "use client";
 
 import { useCartStore } from '@/store/cart';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Image from 'next/image';
 import TermsModal from './TermsModal';
 import { supabase } from '@/lib/supabase';
+import { normalizarCodigoCupom } from '@/lib/coupons';
+
+interface CupomAplicado {
+  codigo: string;
+  desconto: number;
+  descricao?: string | null;
+}
 
 export default function FloatingCart() {
   const [isMounted, setIsMounted] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [hasAcceptedTerms, setHasAcceptedTerms] = useState(false);
-  
+
   const [deliveryMethod, setDeliveryMethod] = useState<'envio' | 'combinar'>('envio');
   const FRETE_FIXO = 15.00;
 
@@ -28,7 +35,12 @@ export default function FloatingCart() {
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
 
-  // Máscara
+  // ESTADOS DO CUPOM
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState<CupomAplicado | null>(null);
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const [isValidatingCoupon, setIsValidatingCoupon] = useState(false);
+
   const formatPhone = (value: string) => {
     return value.replace(/\D/g, "").replace(/(\d{2})(\d)/, "($1) $2").replace(/(\d{5})(\d)/, "$1-$2").slice(0, 15);
   };
@@ -57,7 +69,7 @@ export default function FloatingCart() {
 
       try {
         if (items.length > 0) {
-          const itensSummary = items.map((i: any) => `${i.quantity || 1}x ${i.nome}`).join(', ');
+          const itensSummary = items.map((i: any) => `${i.quantity || i.amount || 1}x ${i.nome}`).join(', ');
 
           await supabase.from('carrinhos_abandonados').upsert({
             telefone: cleanPhone,
@@ -92,9 +104,121 @@ export default function FloatingCart() {
 
   const frete = (step === 'checkout' && deliveryMethod === 'envio') ? FRETE_FIXO : 0;
   const totalProducts = items.reduce((acc: number, item: any) => acc + (Number(item.preco) * (item.quantity || item.amount || 1)), 0);
-  const baseTotal = totalProducts + frete; 
+
+  const validarCodigoNaApi = useCallback(async (codigoRaw: string) => {
+    const codigo = normalizarCodigoCupom(codigoRaw);
+    if (!codigo) {
+      return { ok: false, motivo: 'Digite um código de cupom.', desconto: 0, codigo: '' };
+    }
+
+    const itensFormatados = items.map((item: any) => ({
+      nome: item.nome,
+      categoria: item.categoria,
+      preco: Number(item.preco || 0),
+      quantidade: Number(item.quantity || item.amount || 1),
+    }));
+
+    const res = await fetch('/api/cupons', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'validate',
+        codigo,
+        subtotalPedido: totalProducts,
+        itens: itensFormatados,
+      }),
+    });
+
+    const data = await res.json();
+    if (!res.ok || !data.valido) {
+      return {
+        ok: false,
+        motivo: data.motivo || 'Cupom inválido para este pedido.',
+        desconto: 0,
+        codigo,
+      };
+    }
+
+    return {
+      ok: true,
+      desconto: Number(data.desconto || 0),
+      codigo: data.cupom?.codigo || codigo,
+      descricao: data.cupom?.descricao || null,
+    };
+  }, [items, totalProducts]);
+
+  // Revalida o cupom aplicado quando os itens ou o subtotal mudam
+  useEffect(() => {
+    if (!appliedCoupon || !isMounted) return;
+
+    if (items.length === 0 || totalProducts <= 0) {
+      setAppliedCoupon(null);
+      setCouponError(null);
+      return;
+    }
+
+    let ativo = true;
+    (async () => {
+      try {
+        const resultado = await validarCodigoNaApi(appliedCoupon.codigo);
+        if (!ativo) return;
+        if (resultado.ok) {
+          setAppliedCoupon({
+            codigo: resultado.codigo,
+            desconto: resultado.desconto,
+            descricao: resultado.descricao,
+          });
+          setCouponError(null);
+        } else {
+          setAppliedCoupon(null);
+          setCouponError(resultado.motivo || 'O cupom foi removido por não atender mais às regras.');
+        }
+      } catch {
+        // Mantém estado atual em falha temporária de rede
+      }
+    })();
+
+    return () => {
+      ativo = false;
+    };
+  }, [items, totalProducts, appliedCoupon?.codigo, isMounted, validarCodigoNaApi]);
+
+  const handleApplyCoupon = async () => {
+    if (!couponInput.trim() || items.length === 0) return;
+    setIsValidatingCoupon(true);
+    setCouponError(null);
+
+    try {
+      const resultado = await validarCodigoNaApi(couponInput);
+      if (!resultado.ok) {
+        setAppliedCoupon(null);
+        setCouponError(resultado.motivo || 'Cupom inválido.');
+        return;
+      }
+
+      setAppliedCoupon({
+        codigo: resultado.codigo,
+        desconto: resultado.desconto,
+        descricao: resultado.descricao,
+      });
+      setCouponInput(resultado.codigo);
+    } catch {
+      setCouponError('Erro ao validar o cupom. Tente novamente.');
+    } finally {
+      setIsValidatingCoupon(false);
+    }
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponError(null);
+  };
+
+  const descontoCupom = appliedCoupon ? Math.min(Number(appliedCoupon.desconto || 0), totalProducts) : 0;
+  const subtotalComDesconto = Math.max(0, totalProducts - descontoCupom);
+  const baseTotal = subtotalComDesconto + frete;
   const taxRate = (step === 'checkout' && paymentMethod === 'credit') ? getInfinitePayRate(selectedInstallment) : 0;
-  const simulatedTotalWithTax = taxRate > 0 ? (totalProducts / (1 - taxRate)) + frete : baseTotal;
+  const simulatedTotalWithTax = taxRate > 0 ? (subtotalComDesconto / (1 - taxRate)) + frete : baseTotal;
 
   const formatPrice = (value: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
 
@@ -113,7 +237,31 @@ export default function FloatingCart() {
     try {
       const cleanPhone = customerPhone.replace(/\D/g, '');
       const orderId = `VASC-${Date.now().toString().slice(-5)}`;
-      const itemsSummary = items.map((i: any) => `${i.quantity || 1}x ${i.nome}`).join(', ');
+      const itemsSummary = items.map((i: any) => `${i.quantity || i.amount || 1}x ${i.nome}`).join(', ');
+
+      // Confirma o cupom no momento da finalização caso haja algum aplicado
+      let cupomFinal: CupomAplicado | null = null;
+      let descontoFinal = 0;
+      if (appliedCoupon) {
+        const recheck = await validarCodigoNaApi(appliedCoupon.codigo);
+        if (recheck.ok) {
+          cupomFinal = {
+            codigo: recheck.codigo,
+            desconto: recheck.desconto,
+            descricao: recheck.descricao,
+          };
+          descontoFinal = Math.min(recheck.desconto, totalProducts);
+        } else {
+          setAppliedCoupon(null);
+          setCouponError(recheck.motivo || 'O cupom não é mais válido.');
+          alert(recheck.motivo || 'O cupom não é mais válido para este pedido.');
+          setIsProcessing(false);
+          return;
+        }
+      }
+
+      const produtosLiquidos = Math.max(0, totalProducts - descontoFinal);
+      const totalPedidoFinal = Number((produtosLiquidos + frete).toFixed(2));
 
       let paymentUrl = "";
       try {
@@ -123,9 +271,13 @@ export default function FloatingCart() {
           body: JSON.stringify({
             items: items.map((item: any) => ({
               nome: item.nome,
-              quantity: item.quantity || 1,
+              categoria: item.categoria,
+              quantity: item.quantity || item.amount || 1,
               preco: Number(item.preco)
             })),
+            couponCode: cupomFinal?.codigo || null,
+            discountAmount: descontoFinal,
+            total: totalPedidoFinal,
             customer: { name: customerName, phone: cleanPhone, email: "cliente@vascarinbeauty.com" }
           })
         });
@@ -135,17 +287,46 @@ export default function FloatingCart() {
         console.error("Erro ao gerar InfinitePay:", e);
       }
 
-      await supabase.from('pedidos').insert([{
+      const pedidoPayloadBase: any = {
         id: orderId,
         nome: customerName,
         telefone: cleanPhone,
         items: itemsSummary,
-        total: Number(baseTotal.toFixed(2)),
+        total: totalPedidoFinal,
         forma_pagamento: paymentMethod === 'pix' ? 'PIX' : `Cartão (${selectedInstallment}x)`,
         link_pagamento: paymentUrl || 'Link via WhatsApp',
         status: 'Pendente / A Separar',
         tipo: 'Site'
+      };
+
+      const { error: insertError } = await supabase.from('pedidos').insert([{
+        ...pedidoPayloadBase,
+        ...(cupomFinal ? { cupom_codigo: cupomFinal.codigo, desconto_aplicado: descontoFinal } : {})
       }]);
+
+      // Fallback caso as colunas cupom_codigo / desconto_aplicado ainda não existam em pedidos
+      if (insertError) {
+        await supabase.from('pedidos').insert([pedidoPayloadBase]);
+      }
+
+      // Incrementa usos_atuais do cupom utilizado
+      if (cupomFinal) {
+        const { data: cupomAtual } = await supabase
+          .from('cupons')
+          .select('usos_atuais')
+          .eq('codigo', cupomFinal.codigo)
+          .single();
+
+        if (cupomAtual) {
+          await supabase
+            .from('cupons')
+            .update({
+              usos_atuais: Number(cupomAtual.usos_atuais || 0) + 1,
+              updated_at: new Date().toISOString()
+            })
+            .eq('codigo', cupomFinal.codigo);
+        }
+      }
 
       await supabase.from('carrinhos_abandonados').delete().eq('telefone', cleanPhone);
 
@@ -153,11 +334,14 @@ export default function FloatingCart() {
       msg += `👤 Cliente: ${customerName}\n📱 WhatsApp: ${customerPhone}\n\n`;
       msg += `🛒 ITENS:\n`;
       items.forEach((item: any) => {
-        const qty = item.quantity || 1;
+        const qty = item.quantity || item.amount || 1;
         msg += `• ${qty}x ${item.nome} — ${formatPrice(Number(item.preco) * qty)}\n`;
       });
+      if (cupomFinal && descontoFinal > 0) {
+        msg += `\n🎟️ Cupom (${cupomFinal.codigo}): -${formatPrice(descontoFinal)}`;
+      }
       msg += `\n🚚 Entrega: ${deliveryMethod === 'envio' ? `Envio (R$ ${FRETE_FIXO.toFixed(2)})` : 'A Combinar'}`;
-      msg += `\n💰 Total: *${formatPrice(baseTotal)}*\n`;
+      msg += `\n💰 Total: *${formatPrice(totalPedidoFinal)}*\n`;
       if (paymentUrl) msg += `\n🔗 Link InfinitePay: ${paymentUrl}\n`;
       msg += `\n⚠️ *Atenção:* Se o pagamento não for realizado, o pedido será desconsiderado.`;
 
@@ -317,12 +501,12 @@ export default function FloatingCart() {
                         onChange={(e) => setSelectedInstallment(Number(e.target.value))}
                         className="w-full border border-gray-300 p-3 text-xs font-bold rounded-lg bg-white text-gray-900 focus:outline-none focus:border-black cursor-pointer"
                       >
-                        <option value={1} className="text-gray-900 font-medium">1x de {formatPrice((totalProducts / (1 - 0.0420)) + frete)}</option>
-                        <option value={2} className="text-gray-900 font-medium">2x de {formatPrice(((totalProducts / (1 - 0.0609)) + frete) / 2)}</option>
-                        <option value={3} className="text-gray-900 font-medium">3x de {formatPrice(((totalProducts / (1 - 0.0701)) + frete) / 3)}</option>
-                        <option value={4} className="text-gray-900 font-medium">4x de {formatPrice(((totalProducts / (1 - 0.0791)) + frete) / 4)}</option>
-                        <option value={5} className="text-gray-900 font-medium">5x de {formatPrice(((totalProducts / (1 - 0.0880)) + frete) / 5)}</option>
-                        <option value={6} className="text-gray-900 font-medium">6x de {formatPrice(((totalProducts / (1 - 0.0967)) + frete) / 6)}</option>
+                        <option value={1} className="text-gray-900 font-medium">1x de {formatPrice((subtotalComDesconto / (1 - 0.0420)) + frete)}</option>
+                        <option value={2} className="text-gray-900 font-medium">2x de {formatPrice(((subtotalComDesconto / (1 - 0.0609)) + frete) / 2)}</option>
+                        <option value={3} className="text-gray-900 font-medium">3x de {formatPrice(((subtotalComDesconto / (1 - 0.0701)) + frete) / 3)}</option>
+                        <option value={4} className="text-gray-900 font-medium">4x de {formatPrice(((subtotalComDesconto / (1 - 0.0791)) + frete) / 4)}</option>
+                        <option value={5} className="text-gray-900 font-medium">5x de {formatPrice(((subtotalComDesconto / (1 - 0.0880)) + frete) / 5)}</option>
+                        <option value={6} className="text-gray-900 font-medium">6x de {formatPrice(((subtotalComDesconto / (1 - 0.0967)) + frete) / 6)}</option>
                       </select>
                     )}
                   </div>
@@ -341,13 +525,71 @@ export default function FloatingCart() {
                   </div>
                 </div>
               )}
+
+              {/* Campo de Cupom disponível tanto na sacola quanto no checkout */}
+              <div className="p-3.5 bg-gray-50 border border-gray-200 rounded-xl flex flex-col gap-2">
+                <label className="text-[10px] font-bold uppercase tracking-wider text-gray-600">
+                  Cupom Promocional
+                </label>
+                {appliedCoupon ? (
+                  <div className="flex items-center justify-between bg-green-50 border border-green-200 rounded-lg px-3 py-2">
+                    <div className="text-xs">
+                      <span className="font-black text-green-800">{appliedCoupon.codigo}</span>
+                      <span className="text-green-700 ml-2 font-semibold">
+                        (-{formatPrice(descontoCupom)})
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleRemoveCoupon}
+                      className="text-[10px] font-bold uppercase text-red-600 hover:underline cursor-pointer"
+                    >
+                      Remover
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      placeholder="Digite seu cupom"
+                      value={couponInput}
+                      onChange={(e) => setCouponInput(normalizarCodigoCupom(e.target.value))}
+                      className="flex-1 border border-gray-300 bg-white px-3 py-2 text-xs rounded-lg uppercase outline-none focus:border-black text-gray-900"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleApplyCoupon}
+                      disabled={isValidatingCoupon || !couponInput.trim()}
+                      className="px-4 py-2 bg-black text-white text-[11px] font-bold uppercase rounded-lg hover:bg-zinc-800 disabled:opacity-50 transition-colors cursor-pointer"
+                    >
+                      {isValidatingCoupon ? 'Validando...' : 'Aplicar'}
+                    </button>
+                  </div>
+                )}
+                {couponError && (
+                  <p className="text-[11px] font-medium text-red-600">{couponError}</p>
+                )}
+              </div>
             </>
           )}
         </div>
 
         {/* Rodapé */}
         {items.length > 0 && (
-          <div className="p-6 border-t border-gray-100 bg-gray-50 flex flex-col gap-3">
+          <div className="p-6 border-t border-gray-100 bg-gray-50 flex flex-col gap-2.5">
+            {descontoCupom > 0 && (
+              <>
+                <div className="flex justify-between items-center text-xs text-gray-500">
+                  <span>Subtotal:</span>
+                  <span className="font-semibold text-gray-700">{formatPrice(totalProducts)}</span>
+                </div>
+                <div className="flex justify-between items-center text-xs text-green-700 font-bold">
+                  <span>Desconto ({appliedCoupon?.codigo}):</span>
+                  <span>-{formatPrice(descontoCupom)}</span>
+                </div>
+              </>
+            )}
+
             {step === 'checkout' && deliveryMethod === 'envio' && (
               <div className="flex justify-between items-center text-xs text-gray-500 border-b border-gray-200 pb-2">
                 <span>Frete Fixo:</span>
@@ -355,7 +597,7 @@ export default function FloatingCart() {
               </div>
             )}
             
-            <div className="flex justify-between items-center text-sm">
+            <div className="flex justify-between items-center text-sm pt-1">
               <span className="text-gray-500 font-medium">Total:</span>
               <span className="text-xl font-black text-black">
                 {formatPrice(step === 'checkout' ? simulatedTotalWithTax : baseTotal)}
