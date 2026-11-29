@@ -2,7 +2,7 @@ name: Atualizar script Python a cada hora
 
 on:
   schedule:
-    - cron: "48 12 * * *"
+    - cron: "02 12 * * *"
   workflow_dispatch:
 
 permissions:
@@ -28,8 +28,19 @@ jobs:
           playwright install chromium
           playwright install-deps chromium
 
+      - name: Criar credenciais a partir do Secret
+        env:
+          GOOGLE_CREDENTIALS_JSON: ${{ secrets.GOOGLE_CREDENTIALS_JSON }}
+        run: |
+          if [ -n "$GOOGLE_CREDENTIALS_JSON" ]; then
+            printf '%s\n' "$GOOGLE_CREDENTIALS_JSON" > scripts/credenciais.json
+          fi
+
       - name: Executar scripts/atualizar.py
         run: python scripts/atualizar.py
+
+      - name: Remover credencial temporária antes do commit
+        run: rm -f scripts/credenciais.json
 
       - name: Salvar alterações no repositório
         run: |
