@@ -2,8 +2,13 @@ name: Atualizar script Python a cada hora
 
 on:
   schedule:
-    - cron: "47 13 * * *"
+    # 13:47 UTC = 10:47 horario de Brasilia (UTC-3)
+    - cron: "59 13 * * *"
   workflow_dispatch:
+
+concurrency:
+  group: atualizar-py-hora
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -12,9 +17,9 @@ jobs:
   rodar-atualizar-py:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    concurrency:
-      group: atualizar-py-hora
-      cancel-in-progress: false
+    steps:
+      - name: Baixar código do repositório
+        uses: actions/checkout@v4
 
       - name: Configurar Python
         uses: actions/setup-python@v5
