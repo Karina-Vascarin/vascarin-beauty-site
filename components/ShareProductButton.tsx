@@ -54,34 +54,34 @@ export default function ShareProductButton({
   };
 
   const handleShare = async (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
+  e.preventDefault();
+  e.stopPropagation();
 
-    const url = obterUrlProduto({ id: productId, nome: productName });
-    const titulo = productName || "Produto Vascarin Beauty";
-    const texto = `Confira ${titulo} na Vascarin Beauty: ${url}`;
+  const url = obterUrlProduto({ id: productId, nome: productName });
+  const titulo = productName || "Produto Vascarin Beauty";
+  const texto = `Confira ${titulo} na Vascarin Beauty: ${url}`;
 
-    let canal = "copiar_link";
+  let canal = "copiar_link";
 
-    try {
-      if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
-        await navigator.share({
-          title: titulo,
-          text: texto,
-          url,
-        });
-        canal = "natura_share";
-      } else if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(url);
-        canal = "copiar_link";
-      }
-    } catch (err: any) {
-      if (err?.name === "AbortError") return;
-      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(url).catch(() => {});
-        canal = "copiar_link";
-      }
+  try {
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      await navigator.share({
+        title: titulo,
+        text: texto,
+      });
+      canal = "native_share";
+    } else if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(url);
+      canal = "copiar_link";
     }
+  } catch (err: any) {
+    if (err?.name === "AbortError") return;
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(url).catch(() => {});
+      canal = "copiar_link";
+    }
+  }
+};
 
     setSharedFeedback(true);
     setTimeout(() => setSharedFeedback(false), 1800);
