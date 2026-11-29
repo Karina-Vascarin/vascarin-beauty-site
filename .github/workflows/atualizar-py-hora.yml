@@ -2,8 +2,8 @@ name: Atualizar script Python a cada hora
 
 on:
   schedule:
-    # 13:47 UTC = 10:47 horario de Brasilia (UTC-3)
-    - cron: "03 14 * * *"
+    # 14:03 UTC = 11:03 horario de Brasilia (UTC-3)
+    - cron: "12 14 * * *"
   workflow_dispatch:
 
 concurrency:
