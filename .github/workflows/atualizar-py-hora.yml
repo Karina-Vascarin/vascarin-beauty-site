@@ -2,7 +2,7 @@ name: Atualizar script Python a cada hora
 
 on:
   schedule:
-    - cron: "02 12 * * *"
+    - cron: "05 12 * * *"
   workflow_dispatch:
 
 permissions:
