@@ -265,33 +265,6 @@ export default function FloatingCart() {
     }
   };
 
-  const handleApplyCoupon = async (codigoDireto?: string) => {
-    const codigoAlvo = normalizarCodigoCupom(codigoDireto ?? couponInput);
-    if (!codigoAlvo || items.length === 0) return;
-    setIsValidatingCoupon(true);
-    setCouponError(null);
-
-    try {
-      const resultado = await validarCodigoNaApi(codigoAlvo);
-      if (!resultado.ok) {
-        setAppliedCoupon(null);
-        setCouponError(resultado.motivo || 'Cupom inválido.');
-        return;
-      }
-
-      setAppliedCoupon({
-        codigo: resultado.codigo,
-        desconto: resultado.desconto,
-        descricao: resultado.descricao,
-      });
-      setCouponInput(resultado.codigo);
-    } catch {
-      setCouponError('Erro ao validar o cupom. Tente novamente.');
-    } finally {
-      setIsValidatingCoupon(false);
-    }
-  };
-
   const handlePasteCoupon = async () => {
     setCouponError(null);
     try {
