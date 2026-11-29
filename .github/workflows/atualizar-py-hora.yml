@@ -11,9 +11,10 @@ permissions:
 jobs:
   rodar-atualizar-py:
     runs-on: ubuntu-latest
-    steps:
-      - name: Baixar código do repositório
-        uses: actions/checkout@v4
+    timeout-minutes: 30
+    concurrency:
+      group: atualizar-py-hora
+      cancel-in-progress: false
 
       - name: Configurar Python
         uses: actions/setup-python@v5
