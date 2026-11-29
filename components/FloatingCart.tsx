@@ -202,6 +202,69 @@ export default function FloatingCart() {
     };
   }, [items, totalProducts, appliedCoupon?.codigo, isMounted, validarCodigoNaApi]);
 
+  const registrarCupomDigitado = useCallback(
+    async (
+      codigo: string,
+      status: 'aplicado' | 'invalido',
+      motivo?: string | null
+    ) => {
+      if (!codigo) return;
+
+      const cleanPhone = customerPhone.replace(/\D/g, '') || null;
+      const cleanName = customerName.trim() || null;
+
+      try {
+        const { error } = await supabase.from('cupons_digitados').insert({
+          codigo_cupom: codigo,
+          status_cupom: status,
+          motivo: motivo || null,
+          subtotal_pedido: totalProducts,
+          cliente_nome: cleanName,
+          cliente_telefone: cleanPhone,
+        });
+
+        if (error) {
+          console.error('Erro ao registrar cupom no Supabase:', error.message, error);
+        }
+      } catch (err) {
+        console.error('Falha inesperada ao registrar cupom:', err);
+      }
+    },
+    [customerName, customerPhone, totalProducts]
+  );
+
+  const handleApplyCoupon = async (codigoDireto?: string) => {
+    const codigoAlvo = normalizarCodigoCupom(codigoDireto ?? couponInput);
+    if (!codigoAlvo || items.length === 0) return;
+    setIsValidatingCoupon(true);
+    setCouponError(null);
+
+    try {
+      const resultado = await validarCodigoNaApi(codigoAlvo);
+      if (!resultado.ok) {
+        const motivoErro = resultado.motivo || 'Cupom inválido.';
+        setAppliedCoupon(null);
+        setCouponError(motivoErro);
+        await registrarCupomDigitado(codigoAlvo, 'invalido', motivoErro);
+        return;
+      }
+
+      setAppliedCoupon({
+        codigo: resultado.codigo,
+        desconto: resultado.desconto,
+        descricao: resultado.descricao,
+      });
+      setCouponInput(resultado.codigo);
+      await registrarCupomDigitado(resultado.codigo, 'aplicado', null);
+    } catch {
+      const erroComunicacao = 'Erro ao validar o cupom. Tente novamente.';
+      setCouponError(erroComunicacao);
+      await registrarCupomDigitado(codigoAlvo, 'invalido', erroComunicacao);
+    } finally {
+      setIsValidatingCoupon(false);
+    }
+  };
+
   const handleApplyCoupon = async (codigoDireto?: string) => {
     const codigoAlvo = normalizarCodigoCupom(codigoDireto ?? couponInput);
     if (!codigoAlvo || items.length === 0) return;
