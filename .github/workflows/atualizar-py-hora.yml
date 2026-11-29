@@ -2,7 +2,8 @@ name: Atualizar script Python a cada hora
 
 on:
   schedule:
-    - cron: "39 * * * *"
+    # 09:45 no horario de Brasilia (UTC-3) = 12:45 UTC
+    - cron: "45 12 * * *"
   workflow_dispatch:
 
 permissions:
@@ -19,12 +20,14 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+          cache: "pip"
 
-      - name: Instalar dependências
+      - name: Instalar dependências Python e Playwright
         run: |
-          if [ -f requirements.txt ]; then
-            pip install -r requirements.txt
-          fi
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          playwright install chromium
+          playwright install-deps chromium
 
       - name: Executar scripts/atualizar.py
         run: python scripts/atualizar.py
