@@ -3,7 +3,7 @@ name: Atualizar script Python a cada hora
 on:
   schedule:
     # Roda a cada 1 hora no minuto 20 (UTC)
-    - cron: "25git add -A && git commit -m "Atualiza pagina do produto, sacola e agendamento horario" && git push origin main * * * *"
+    - cron: "29 * * * *"
   workflow_dispatch: {}
 
 permissions:
