@@ -28,10 +28,11 @@ export default function ShareProductButton({
   }, []);
 
   const registrarCompartilhamento = async (canal: string, url: string) => {
+    const titulo = productName || "Produto Vascarin Beauty";
     const payloadCompleto = {
-      produto_id: productId,
-      produto_nome: productName,
-      categoria: productCategory,
+      produto_id: productId || null,
+      produto_nome: titulo,
+      categoria: productCategory || null,
       url_compartilhada: url,
       canal,
       cliente_nome: clientData?.name || null,
@@ -45,7 +46,7 @@ export default function ShareProductButton({
     if (error) {
       await supabase.from("compartilhamentos_produto").insert([
         {
-          produto_nome: productName,
+          produto_nome: titulo,
           url_compartilhada: url,
           canal,
         },
@@ -54,34 +55,39 @@ export default function ShareProductButton({
   };
 
   const handleShare = async (e: React.MouseEvent) => {
-  e.preventDefault();
-  e.stopPropagation();
+    e.preventDefault();
+    e.stopPropagation();
 
-  const url = obterUrlProduto({ id: productId, nome: productName });
-  const titulo = productName || "Produto Vascarin Beauty";
-  const texto = `Confira ${titulo} na Vascarin Beauty: ${url}`;
+    const url = obterUrlProduto({ id: productId, nome: productName });
+    const titulo = productName || "Produto Vascarin Beauty";
+    const texto = `Confira ${titulo} na Vascarin Beauty: ${url}`;
 
-  let canal = "copiar_link";
+    let canal = "copiar_link";
+    let compartilhou = false;
 
-  try {
-    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
-      await navigator.share({
-        title: titulo,
-        text: texto,
-      });
-      canal = "native_share";
-    } else if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(url);
-      canal = "copiar_link";
+    try {
+      if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+        await navigator.share({
+          title: titulo,
+          text: texto,
+        });
+        canal = "native_share";
+        compartilhou = true;
+      } else if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        canal = "copiar_link";
+        compartilhou = true;
+      }
+    } catch (err: any) {
+      if (err?.name === "AbortError") return;
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url).catch(() => {});
+        canal = "copiar_link";
+        compartilhou = true;
+      }
     }
-  } catch (err: any) {
-    if (err?.name === "AbortError") return;
-    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(url).catch(() => {});
-      canal = "copiar_link";
-    }
-  }
-};
+
+    if (!compartilhou) return;
 
     setSharedFeedback(true);
     setTimeout(() => setSharedFeedback(false), 1800);
