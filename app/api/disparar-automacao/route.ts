@@ -4,7 +4,7 @@ export async function POST() {
   const token = process.env.GITHUB_TOKEN?.trim();
   const owner = (process.env.GITHUB_OWNER || "Karina-Vascarin").trim();
   const repo = (process.env.GITHUB_REPO || "vascarin-beauty-site").trim();
-  const workflowId = (process.env.GITHUB_WORKFLOW_ID || "atualizar-py-hora.yml").trim();
+  const workflowId = (process.env.GITHUB_WORKFLOW_ID || "atualizar-site.yml").trim();
   const ref = (process.env.GITHUB_REF || "main").trim();
 
   if (!token) {
