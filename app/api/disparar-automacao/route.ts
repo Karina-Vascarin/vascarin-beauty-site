@@ -1,42 +1,38 @@
 import { NextResponse } from "next/server";
 
 export async function POST() {
-  const token = process.env.GITHUB_TOKEN;
-  const owner = process.env.GITHUB_OWNER;
-  const repo = process.env.GITHUB_REPO;
-  const workflowId = process.env.GITHUB_WORKFLOW_ID || "atualizar-site.ymll";
-  const ref = process.env.GITHUB_REF || "main";
+  const token = process.env.GITHUB_TOKEN?.trim();
+  const owner = (process.env.GITHUB_OWNER || "Karina-Vascarin").trim();
+  const repo = (process.env.GITHUB_REPO || "vascarin-beauty-site").trim();
+  const workflowId = (process.env.GITHUB_WORKFLOW_ID || "atualizar-py-hora.yml").trim();
+  const ref = (process.env.GITHUB_REF || "main").trim();
 
-  if (!token || !owner || !repo) {
+  if (!token) {
     return NextResponse.json(
-      {
-        error:
-          "Variáveis GITHUB_TOKEN, GITHUB_OWNER ou GITHUB_REPO não configuradas na Vercel.",
-      },
+      { error: "GITHUB_TOKEN não configurado na Vercel." },
       { status: 500 }
     );
   }
 
+  const endpoint = `https://api.github.com/repos/${owner}/${repo}/actions/workflows/${workflowId}/dispatches`;
+
   try {
-    const response = await fetch(
-      `https://api.github.com/repos/${owner}/${repo}/actions/workflows/${workflowId}/dispatches`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          Accept: "application/vnd.github+json",
-          "Content-Type": "application/json",
-          "X-GitHub-Api-Version": "2022-11-28",
-        },
-        body: JSON.stringify({ ref }),
-      }
-    );
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/vnd.github+json",
+        "Content-Type": "application/json",
+        "X-GitHub-Api-Version": "2022-11-28",
+      },
+      body: JSON.stringify({ ref }),
+    });
 
     if (!response.ok) {
       const detalhes = await response.text();
       return NextResponse.json(
         {
-          error: `GitHub recusou o disparo (status ${response.status}): ${detalhes}`,
+          error: `GitHub recusou (${response.status}) em ${owner}/${repo} -> ${workflowId}: ${detalhes}`,
         },
         { status: response.status }
       );
