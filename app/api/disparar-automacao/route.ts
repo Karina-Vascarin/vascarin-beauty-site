@@ -4,7 +4,7 @@ export async function POST() {
   const token = process.env.GITHUB_TOKEN;
   const owner = process.env.GITHUB_OWNER;
   const repo = process.env.GITHUB_REPO;
-  const workflowId = process.env.GITHUB_WORKFLOW_ID || "automacao.yml";
+  const workflowId = process.env.GITHUB_WORKFLOW_ID || "atualizar-site.ymll";
   const ref = process.env.GITHUB_REF || "main";
 
   if (!token || !owner || !repo) {
