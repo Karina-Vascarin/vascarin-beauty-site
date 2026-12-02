@@ -31,6 +31,53 @@ export default function ProductCard({ product }: ProductCardProps) {
   const estoqueNum = estoqueBruto !== undefined && estoqueBruto !== '' && !isNaN(Number(estoqueBruto)) ? Number(estoqueBruto) : 0;
   const isEsgotado = estoqueNum <= 0;
 
+  // Cálculo de desconto, valor antigo (riscado) e valor novo (em destaque)
+  const descontoBruto = Number(
+    String(
+      product.descontoPercentual ??
+        product.desconto ??
+        product.Desconto ??
+        product['Porcentagem de Desconto'] ??
+        0
+    )
+      .replace('%', '')
+      .replace(',', '.')
+      .trim()
+  );
+
+  const precoAtualNum = Number(product.preco ?? product.valor ?? 0) || 0;
+  const precoOriginalBruto = Number(product.precoOriginal ?? product.preco_original ?? 0) || 0;
+
+  const temDesconto =
+    !isNaN(descontoBruto) &&
+    descontoBruto > 0 &&
+    descontoBruto < 100 &&
+    (precoOriginalBruto > precoAtualNum || precoAtualNum > 0);
+
+  const percentualExibido = Math.round(descontoBruto);
+
+  const precoAntigoExibido =
+    precoOriginalBruto > precoAtualNum
+      ? precoOriginalBruto
+      : temDesconto
+      ? Number((precoAtualNum / (1 - descontoBruto / 100)).toFixed(2))
+      : precoAtualNum;
+
+  const precoNovoExibido =
+    precoOriginalBruto > precoAtualNum
+      ? precoAtualNum
+      : temDesconto
+      ? Number((precoAntigoExibido * (1 - descontoBruto / 100)).toFixed(2))
+      : precoAtualNum;
+
+  const produtoParaCarrinho = {
+    ...product,
+    preco: precoNovoExibido,
+    precoOriginal: temDesconto ? precoAntigoExibido : precoNovoExibido,
+    descontoPercentual: temDesconto ? percentualExibido : 0,
+    quantidade: 1,
+  };
+
   // Função da Máscara de Telefone
   const formatPhone = (value: string) => {
     return value.replace(/\D/g, "").replace(/(\d{2})(\d)/, "($1) $2").replace(/(\d{5})(\d)/, "$1-$2").slice(0, 15);
@@ -129,6 +176,12 @@ export default function ProductCard({ product }: ProductCardProps) {
           className="relative w-full h-48 mb-4 bg-gray-50 rounded-xl overflow-hidden flex items-center justify-center group-hover:opacity-90 transition-opacity"
           title={`Abrir página de ${product.nome}`}
         >
+          {temDesconto && !isEsgotado && (
+            <span className="absolute top-2.5 left-2.5 z-10 bg-black text-white text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full shadow-sm">
+              -{percentualExibido}% OFF
+            </span>
+          )}
+
           {mostrarImagem ? (
             /* eslint-disable-next-line @next/next/no-img-element */
             <img
@@ -165,10 +218,29 @@ export default function ProductCard({ product }: ProductCardProps) {
           </div>
 
           <div>
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <span className="text-sm font-bold text-black">
-                R$ {Number(product.preco || product.valor || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-              </span>
+            <div className="mb-3 flex items-end justify-between gap-2">
+              <div className="flex flex-col">
+                {temDesconto ? (
+                  <>
+                    <span className="text-[11px] text-gray-400 line-through">
+                      R$ {precoAntigoExibido.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                    </span>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-sm font-black text-black">
+                        R$ {precoNovoExibido.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                      </span>
+                      <span className="text-[10px] font-extrabold uppercase text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">
+                        {percentualExibido}% off
+                      </span>
+                    </div>
+                  </>
+                ) : (
+                  <span className="text-sm font-bold text-black">
+                    R$ {precoNovoExibido.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                  </span>
+                )}
+              </div>
+
               <ShareProductButton
                 productId={String(product?.id ?? "")}
                 productName={String(product?.nome ?? "")}
@@ -187,7 +259,7 @@ export default function ProductCard({ product }: ProductCardProps) {
             ) : (
               <button
                 type="button"
-                onClick={() => addItemToCart({ ...product, quantidade: 1 })}
+                onClick={() => addItemToCart(produtoParaCarrinho)}
                 className="w-full bg-black text-white text-xs font-bold uppercase py-3 rounded-xl hover:bg-zinc-800 transition-colors cursor-pointer"
               >
                 Comprar
@@ -198,7 +270,7 @@ export default function ProductCard({ product }: ProductCardProps) {
       </div>
 
       <ProductModal
-        product={product}
+        product={produtoParaCarrinho}
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         onAddToCart={(item: any) => addItemToCart({ ...item, quantidade: 1 })}
