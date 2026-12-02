@@ -5,22 +5,35 @@ import Link from "next/link";
 import { useCartStore } from "@/store/cart";
 import ShareProductButton from "./ShareProductButton";
 
+interface RelatedProductItem {
+  id: string;
+  nome: string;
+  slug: string;
+  preco: number;
+  precoOriginal?: number;
+  descontoPercentual?: number;
+  imagem: string;
+  categoria: string;
+}
+
 interface ProductShowcaseViewProps {
   productId: string;
   productName: string;
   productCategory: string;
   productDescription: string;
   priceNumber: number;
+  originalPriceNumber?: number;
+  discountPercent?: number;
   stockNumber: number;
   images: string[];
-  relatedProducts?: {
-    id: string;
-    nome: string;
-    slug: string;
-    preco: number;
-    imagem: string;
-    categoria: string;
-  }[];
+  relatedProducts?: RelatedProductItem[];
+}
+
+function formatarMoeda(valor: number): string {
+  return new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  }).format(Number(valor) || 0);
 }
 
 export default function ProductShowcaseView({
@@ -29,6 +42,8 @@ export default function ProductShowcaseView({
   productCategory,
   productDescription,
   priceNumber,
+  originalPriceNumber = 0,
+  discountPercent = 0,
   stockNumber,
   images,
   relatedProducts = [],
@@ -45,10 +60,33 @@ export default function ProductShowcaseView({
   const activeImage = validImages[selectedIndex] || validImages[0] || "";
   const isEsgotado = stockNumber <= 0;
 
-  const precoFormatado = new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  }).format(Number(priceNumber) || 0);
+  const precoAtualNum = Number(priceNumber) || 0;
+  const precoOriginalBruto = Number(originalPriceNumber) || 0;
+  const descontoBruto = Number(discountPercent) || 0;
+
+  const temDesconto =
+    descontoBruto > 0 &&
+    descontoBruto < 100 &&
+    (precoOriginalBruto > precoAtualNum || precoAtualNum > 0);
+
+  const percentualExibido = Math.round(descontoBruto);
+
+  const precoAntigoExibido =
+    precoOriginalBruto > precoAtualNum
+      ? precoOriginalBruto
+      : temDesconto
+      ? Number((precoAtualNum / (1 - descontoBruto / 100)).toFixed(2))
+      : precoAtualNum;
+
+  const precoNovoExibido =
+    precoOriginalBruto > precoAtualNum
+      ? precoAtualNum
+      : temDesconto
+      ? Number((precoAntigoExibido * (1 - descontoBruto / 100)).toFixed(2))
+      : precoAtualNum;
+
+  const precoFormatado = formatarMoeda(precoNovoExibido);
+  const precoAntigoFormatado = formatarMoeda(precoAntigoExibido);
 
   const handleBuy = () => {
     if (isEsgotado) return;
@@ -56,7 +94,9 @@ export default function ProductShowcaseView({
       id: productId,
       nome: productName,
       categoria: productCategory,
-      preco: priceNumber,
+      preco: precoNovoExibido,
+      precoOriginal: temDesconto ? precoAntigoExibido : precoNovoExibido,
+      descontoPercentual: temDesconto ? percentualExibido : 0,
       imagem: activeImage,
       quantidade: 1,
     });
@@ -110,6 +150,12 @@ export default function ProductShowcaseView({
           )}
 
           <div className="relative flex-1 aspect-square bg-gray-50 border border-gray-200 rounded-2xl flex items-center justify-center p-6 overflow-hidden">
+            {temDesconto && !isEsgotado && (
+              <span className="absolute top-4 left-4 z-10 bg-black text-white text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full">
+                -{percentualExibido}% OFF
+              </span>
+            )}
+
             {activeImage ? (
               /* eslint-disable-next-line @next/next/no-img-element */
               <img
@@ -124,7 +170,7 @@ export default function ProductShowcaseView({
             )}
 
             {isEsgotado && (
-              <span className="absolute top-4 left-4 bg-red-600 text-white text-[10px] font-bold uppercase tracking-wider px-3 py-1 rounded-full">
+              <span className="absolute top-4 right-4 bg-red-600 text-white text-[10px] font-bold uppercase tracking-wider px-3 py-1 rounded-full">
                 Esgotado
               </span>
             )}
@@ -149,9 +195,25 @@ export default function ProductShowcaseView({
           </h1>
 
           <div className="border-y border-gray-100 py-4">
-            <p className="text-2xl sm:text-3xl font-black text-black">
-              {precoFormatado}
-            </p>
+            {temDesconto ? (
+              <div className="flex flex-col gap-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs sm:text-sm text-gray-400 line-through">
+                    {precoAntigoFormatado}
+                  </span>
+                  <span className="text-[11px] font-extrabold uppercase text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
+                    {percentualExibido}% off
+                  </span>
+                </div>
+                <p className="text-2xl sm:text-3xl font-black text-black">
+                  {precoFormatado}
+                </p>
+              </div>
+            ) : (
+              <p className="text-2xl sm:text-3xl font-black text-black">
+                {precoFormatado}
+              </p>
+            )}
           </div>
 
           <div className="flex flex-col gap-3">
@@ -193,39 +255,68 @@ export default function ProductShowcaseView({
             Você também pode gostar
           </h2>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {relatedProducts.map((item) => (
-              <Link
-                key={`${item.id}-${item.slug}`}
-                href={`/produto/${encodeURIComponent(item.slug)}`}
-                className="group bg-white border border-gray-100 rounded-2xl p-3 flex flex-col justify-between hover:border-black transition-all"
-              >
-                <div>
-                  <div className="aspect-square w-full bg-gray-50 rounded-xl p-3 mb-3 flex items-center justify-center overflow-hidden">
-                    {item.imagem ? (
-                      /* eslint-disable-next-line @next/next/no-img-element */
-                      <img
-                        src={item.imagem}
-                        alt={item.nome}
-                        className="w-full h-full object-contain group-hover:scale-105 transition-transform"
-                      />
+            {relatedProducts.map((item) => {
+              const itemDesc = Number(item.descontoPercentual) || 0;
+              const itemPrecoAtual = Number(item.preco) || 0;
+              const itemPrecoOrig = Number(item.precoOriginal) || 0;
+              const itemTemDesconto =
+                itemDesc > 0 && itemDesc < 100 && itemPrecoOrig > itemPrecoAtual;
+
+              return (
+                <Link
+                  key={`${item.id}-${item.slug}`}
+                  href={`/produto/${encodeURIComponent(item.slug)}`}
+                  className="group bg-white border border-gray-100 rounded-2xl p-3 flex flex-col justify-between hover:border-black transition-all"
+                >
+                  <div>
+                    <div className="relative aspect-square w-full bg-gray-50 rounded-xl p-3 mb-3 flex items-center justify-center overflow-hidden">
+                      {itemTemDesconto && (
+                        <span className="absolute top-2 left-2 z-10 bg-black text-white text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full">
+                          -{Math.round(itemDesc)}% OFF
+                        </span>
+                      )}
+                      {item.imagem ? (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                          src={item.imagem}
+                          alt={item.nome}
+                          className="w-full h-full object-contain group-hover:scale-105 transition-transform"
+                        />
+                      ) : (
+                        <span className="text-[10px] font-bold uppercase text-gray-400">
+                          Sem foto
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs font-medium text-gray-800 line-clamp-2 mb-1">
+                      {item.nome}
+                    </p>
+                  </div>
+
+                  <div className="mt-2 flex flex-col">
+                    {itemTemDesconto ? (
+                      <>
+                        <span className="text-[10px] text-gray-400 line-through">
+                          {formatarMoeda(itemPrecoOrig)}
+                        </span>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-xs font-black text-black">
+                            {formatarMoeda(itemPrecoAtual)}
+                          </span>
+                          <span className="text-[9px] font-extrabold uppercase text-emerald-700 bg-emerald-50 border border-emerald-200 px-1 py-0.5 rounded">
+                            {Math.round(itemDesc)}% off
+                          </span>
+                        </div>
+                      </>
                     ) : (
-                      <span className="text-[10px] font-bold uppercase text-gray-400">
-                        Sem foto
+                      <span className="text-xs font-bold text-black">
+                        {formatarMoeda(itemPrecoAtual)}
                       </span>
                     )}
                   </div>
-                  <p className="text-xs font-medium text-gray-800 line-clamp-2 mb-1">
-                    {item.nome}
-                  </p>
-                </div>
-                <span className="text-xs font-bold text-black mt-2 block">
-                  {new Intl.NumberFormat("pt-BR", {
-                    style: "currency",
-                    currency: "BRL",
-                  }).format(Number(item.preco) || 0)}
-                </span>
-              </Link>
-            ))}
+                </Link>
+              );
+            })}
           </div>
         </section>
       )}
