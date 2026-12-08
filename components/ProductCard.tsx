@@ -12,6 +12,38 @@ interface ProductCardProps {
   product: any;
 }
 
+function parseValor(val: unknown): number {
+  if (typeof val === 'number') {
+    return Number.isFinite(val) ? val : 0;
+  }
+  if (val === null || val === undefined) return 0;
+
+  const limpo = String(val)
+    .replace(/R\$/gi, '')
+    .replace(/%/g, '')
+    .replace(/\s+/g, '')
+    .trim();
+
+  if (!limpo) return 0;
+
+  const normalizado =
+    limpo.includes(',') && limpo.includes('.')
+      ? limpo.replace(/\./g, '').replace(',', '.')
+      : limpo.includes(',')
+      ? limpo.replace(',', '.')
+      : limpo;
+
+  const num = Number(normalizado);
+  return Number.isFinite(num) ? num : 0;
+}
+
+function formatarBRL(valor: number): string {
+  return Number(valor || 0).toLocaleString('pt-BR', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
 export default function ProductCard({ product }: ProductCardProps) {
   const addItemToCart = useCartStore((state) => state.addItem);
 
@@ -26,61 +58,81 @@ export default function ProductCard({ product }: ProductCardProps) {
   const productSlug = gerarSlugProduto(product);
   const productHref = `/produto/${encodeURIComponent(productSlug)}`;
 
-  // Tratamento infalível do estoque cobrindo todas as variações de colunas da planilha
-  const estoqueBruto = product.estoque ?? product.quantidade ?? product.disponibilidade ?? product.qtd ?? 0;
-  const estoqueNum = estoqueBruto !== undefined && estoqueBruto !== '' && !isNaN(Number(estoqueBruto)) ? Number(estoqueBruto) : 0;
+  // Tratamento do estoque
+  const estoqueBruto =
+    product.estoque ?? product.quantidade ?? product.disponibilidade ?? product.qtd ?? 0;
+  const estoqueNum =
+    estoqueBruto !== undefined && estoqueBruto !== '' && !isNaN(Number(estoqueBruto))
+      ? Number(estoqueBruto)
+      : 0;
   const isEsgotado = estoqueNum <= 0;
 
-  // Cálculo de desconto, valor antigo (riscado) e valor novo (em destaque)
-  const descontoBruto = Number(
-    String(
-      product.descontoPercentual ??
-        product.desconto ??
-        product.Desconto ??
-        product['Porcentagem de Desconto'] ??
-        0
-    )
-      .replace('%', '')
-      .replace(',', '.')
-      .trim()
+  // Leitura segura de preço e desconto sem duplicar cálculo
+  const descontoBruto = parseValor(
+    product.descontoPercentual ??
+      product.desconto ??
+      product.Desconto ??
+      product['Porcentagem de Desconto'] ??
+      0
   );
+  const temDesconto = descontoBruto > 0 && descontoBruto < 100;
+  const percentualExibido = temDesconto ? Math.round(descontoBruto) : 0;
 
-  const precoAtualNum = Number(product.preco ?? product.valor ?? 0) || 0;
-  const precoOriginalBruto = Number(product.precoOriginal ?? product.preco_original ?? 0) || 0;
+  const precoBasePlanilha = parseValor(
+    product.precoOriginal ??
+      product.preco_original ??
+      product.Preco ??
+      product.Preço ??
+      product.preco ??
+      product.valor ??
+      0
+  );
+  const precoAtualCampo = parseValor(product.preco ?? product.valor ?? 0);
 
-  const temDesconto =
-    !isNaN(descontoBruto) &&
-    descontoBruto > 0 &&
-    descontoBruto < 100 &&
-    (precoOriginalBruto > precoAtualNum || precoAtualNum > 0);
+  let precoAntigoExibido = precoBasePlanilha;
+  let precoNovoExibido = precoAtualCampo > 0 ? precoAtualCampo : precoBasePlanilha;
 
-  const percentualExibido = Math.round(descontoBruto);
+  if (temDesconto) {
+    // Se a API já enviou precoOriginal maior que precoAtual, respeita exatamente os dois valores
+    if (
+      product.precoOriginal !== undefined &&
+      product.precoOriginal !== null &&
+      parseValor(product.precoOriginal) > 0 &&
+      precoAtualCampo > 0 &&
+      parseValor(product.precoOriginal) > precoAtualCampo
+    ) {
+      precoAntigoExibido = parseValor(product.precoOriginal);
+      precoNovoExibido = precoAtualCampo;
+    } else {
+      // Caso contrário, trata o valor base como original e aplica o desconto uma única vez
+      const base = precoBasePlanilha > 0 ? precoBasePlanilha : precoAtualCampo;
+      precoAntigoExibido = base;
+      precoNovoExibido = Number((base * (1 - percentualExibido / 100)).toFixed(2));
+    }
+  } else {
+    // Sem desconto: mostra o valor normal sem alterar nem riscar
+    precoNovoExibido = precoAtualCampo > 0 ? precoAtualCampo : precoBasePlanilha;
+    precoAntigoExibido = precoNovoExibido;
+  }
 
-  const precoAntigoExibido =
-    precoOriginalBruto > precoAtualNum
-      ? precoOriginalBruto
-      : temDesconto
-      ? Number((precoAtualNum / (1 - descontoBruto / 100)).toFixed(2))
-      : precoAtualNum;
-
-  const precoNovoExibido =
-    precoOriginalBruto > precoAtualNum
-      ? precoAtualNum
-      : temDesconto
-      ? Number((precoAntigoExibido * (1 - descontoBruto / 100)).toFixed(2))
-      : precoAtualNum;
+  const mostrarPromocao =
+    temDesconto && precoNovoExibido > 0 && precoAntigoExibido > precoNovoExibido;
 
   const produtoParaCarrinho = {
     ...product,
     preco: precoNovoExibido,
-    precoOriginal: temDesconto ? precoAntigoExibido : precoNovoExibido,
-    descontoPercentual: temDesconto ? percentualExibido : 0,
+    precoOriginal: mostrarPromocao ? precoAntigoExibido : precoNovoExibido,
+    descontoPercentual: mostrarPromocao ? percentualExibido : 0,
     quantidade: 1,
   };
 
   // Função da Máscara de Telefone
   const formatPhone = (value: string) => {
-    return value.replace(/\D/g, "").replace(/(\d{2})(\d)/, "($1) $2").replace(/(\d{5})(\d)/, "$1-$2").slice(0, 15);
+    return value
+      .replace(/\D/g, '')
+      .replace(/(\d{2})(\d)/, '($1) $2')
+      .replace(/(\d{5})(\d)/, '$1-$2')
+      .slice(0, 15);
   };
 
   const triggerAviseMe = () => {
@@ -107,32 +159,41 @@ export default function ProductCard({ product }: ProductCardProps) {
     const cleanPhone = telefone.replace(/\D/g, '');
 
     if (cleanPhone.length !== 11) {
-      alert("Por favor, digite um número de WhatsApp válido com 11 dígitos.");
+      alert('Por favor, digite um número de WhatsApp válido com 11 dígitos.');
       return;
     }
 
     setIsSubmittingAvise(true);
 
     try {
-      await supabase.from('fila_espera').insert([{
-        nome: nome,
-        telefone: cleanPhone,
-        produto: product.nome
-      }]);
+      await supabase.from('fila_espera').insert([
+        {
+          nome: nome,
+          telefone: cleanPhone,
+          produto: product.nome,
+        },
+      ]);
 
-      alert(`Pronto, ${nome}! Vamos te avisar no WhatsApp assim que o ${product.nome} estiver disponível.`);
+      alert(
+        `Pronto, ${nome}! Vamos te avisar no WhatsApp assim que o ${product.nome} estiver disponível.`
+      );
       setShowAviseModal(false);
 
-      localStorage.setItem('vascarin_client', JSON.stringify({ name: nome, phone: cleanPhone, wantsUpdates: true }));
+      localStorage.setItem(
+        'vascarin_client',
+        JSON.stringify({ name: nome, phone: cleanPhone, wantsUpdates: true })
+      );
 
-      await supabase.from('clientes').upsert({
-        telefone: cleanPhone,
-        nome: nome,
-        updated_at: new Date().toISOString()
-      }, { onConflict: 'telefone' });
-
+      await supabase.from('clientes').upsert(
+        {
+          telefone: cleanPhone,
+          nome: nome,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'telefone' }
+      );
     } catch (err) {
-      alert("Erro ao registrar na fila de espera. Tente novamente.");
+      alert('Erro ao registrar na fila de espera. Tente novamente.');
     } finally {
       setIsSubmittingAvise(false);
     }
@@ -145,10 +206,10 @@ export default function ProductCard({ product }: ProductCardProps) {
   };
 
   // MONTAGEM DO CAMINHO DA IMAGEM E VERIFICAÇÃO DE CÉLULA EM BRANCO
-  let basePath = "";
-  const imagemValor = product.imagem ? String(product.imagem).trim() : "";
+  let basePath = '';
+  const imagemValor = product.imagem ? String(product.imagem).trim() : '';
 
-  if (imagemValor !== "" && !imagemValor.includes('default-image')) {
+  if (imagemValor !== '' && !imagemValor.includes('default-image')) {
     let rawPath = imagemValor.replace(/[\r\n]+/g, '').trim();
     if (rawPath.startsWith('/produtos/')) rawPath = rawPath.replace('/produtos/', '');
     if (rawPath.startsWith('produtos/')) rawPath = rawPath.replace('produtos/', '');
@@ -164,7 +225,7 @@ export default function ProductCard({ product }: ProductCardProps) {
     setImgError(false);
   }, [basePath]);
 
-  const mostrarImagem = basePath !== "" && !!imgSrc && !imgError;
+  const mostrarImagem = basePath !== '' && !!imgSrc && !imgError;
   const categoriaExibida = product.categoria || product.marca || 'Perfumes';
 
   return (
@@ -176,7 +237,7 @@ export default function ProductCard({ product }: ProductCardProps) {
           className="relative w-full h-48 mb-4 bg-gray-50 rounded-xl overflow-hidden flex items-center justify-center group-hover:opacity-90 transition-opacity"
           title={`Abrir página de ${product.nome}`}
         >
-          {temDesconto && !isEsgotado && (
+          {mostrarPromocao && !isEsgotado && (
             <span className="absolute top-2.5 left-2.5 z-10 bg-black text-white text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full shadow-sm">
               -{percentualExibido}% OFF
             </span>
@@ -191,7 +252,9 @@ export default function ProductCard({ product }: ProductCardProps) {
               onError={() => setImgError(true)}
             />
           ) : (
-            <span className="text-xs text-gray-400 font-bold uppercase tracking-widest">Sem foto</span>
+            <span className="text-xs text-gray-400 font-bold uppercase tracking-widest">
+              Sem foto
+            </span>
           )}
 
           {isEsgotado && (
@@ -220,14 +283,14 @@ export default function ProductCard({ product }: ProductCardProps) {
           <div>
             <div className="mb-3 flex items-end justify-between gap-2">
               <div className="flex flex-col">
-                {temDesconto ? (
+                {mostrarPromocao ? (
                   <>
                     <span className="text-[11px] text-gray-400 line-through">
-                      R$ {precoAntigoExibido.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                      R$ {formatarBRL(precoAntigoExibido)}
                     </span>
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="text-sm font-black text-black">
-                        R$ {precoNovoExibido.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                        R$ {formatarBRL(precoNovoExibido)}
                       </span>
                       <span className="text-[10px] font-extrabold uppercase text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">
                         {percentualExibido}% off
@@ -236,14 +299,14 @@ export default function ProductCard({ product }: ProductCardProps) {
                   </>
                 ) : (
                   <span className="text-sm font-bold text-black">
-                    R$ {precoNovoExibido.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                    R$ {formatarBRL(precoNovoExibido)}
                   </span>
                 )}
               </div>
 
               <ShareProductButton
-                productId={String(product?.id ?? "")}
-                productName={String(product?.nome ?? "")}
+                productId={String(product?.id ?? '')}
+                productName={String(product?.nome ?? '')}
                 productCategory={String(categoriaExibida)}
               />
             </div>
@@ -280,27 +343,45 @@ export default function ProductCard({ product }: ProductCardProps) {
       {showAviseModal && (
         <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
           <div className="bg-white relative w-full max-w-md rounded-2xl shadow-2xl p-8 flex flex-col gap-5 animate-in fade-in zoom-in duration-300">
-
             <button
               type="button"
               onClick={() => setShowAviseModal(false)}
               className="absolute top-4 right-4 p-2 text-gray-400 hover:text-black hover:bg-gray-100 rounded-full transition-colors cursor-pointer"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
                 <line x1="18" y1="6" x2="6" y2="18"></line>
                 <line x1="6" y1="6" x2="18" y2="18"></line>
               </svg>
             </button>
 
             <div className="text-center mt-2">
-              <span className="text-[10px] font-black uppercase tracking-widest text-zinc-500 block mb-1">Fila de Espera</span>
-              <h2 className="text-sm font-bold text-gray-800 pr-4 pl-4">Avise-me quando chegar!</h2>
-              <p className="text-xs text-gray-500 mt-2">Identifique-se para avisarmos assim que o <strong className="text-black">{product.nome}</strong> voltar ao estoque.</p>
+              <span className="text-[10px] font-black uppercase tracking-widest text-zinc-500 block mb-1">
+                Fila de Espera
+              </span>
+              <h2 className="text-sm font-bold text-gray-800 pr-4 pl-4">
+                Avise-me quando chegar!
+              </h2>
+              <p className="text-xs text-gray-500 mt-2">
+                Identifique-se para avisarmos assim que o{' '}
+                <strong className="text-black">{product.nome}</strong> voltar ao estoque.
+              </p>
             </div>
 
             <form onSubmit={handleSubmitAviseModal} className="flex flex-col gap-3 mt-2">
               <div>
-                <label className="text-[10px] font-bold text-gray-500 uppercase block mb-1">Seu Nome</label>
+                <label className="text-[10px] font-bold text-gray-500 uppercase block mb-1">
+                  Seu Nome
+                </label>
                 <input
                   type="text"
                   placeholder="Digite seu nome"
@@ -312,7 +393,9 @@ export default function ProductCard({ product }: ProductCardProps) {
               </div>
 
               <div>
-                <label className="text-[10px] font-bold text-gray-500 uppercase block mb-1">Seu WhatsApp</label>
+                <label className="text-[10px] font-bold text-gray-500 uppercase block mb-1">
+                  Seu WhatsApp
+                </label>
                 <input
                   type="text"
                   placeholder="(11) 99999-9999"
