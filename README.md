@@ -37,5 +37,5 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 
 
 git add .
-git commit -m "atualizar produtos"
+git commit -m "atualizar imagens"
 git push origin main
